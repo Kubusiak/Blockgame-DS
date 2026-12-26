@@ -23,11 +23,9 @@ struct WorldSlotMeta {
     uint8_t   dimension    = 0;      // 0 = Overworld, 1 = Nether
 };
 
-// Lightweight SD/DLDI persistence under /mclceds/worlds/w0..w7.
-// Uses compact RLE chunk files so only player-modified chunks touch disk (zero extra RAM pool).
+// Unlimited SD/DLDI persistence under /Blockgame/worlds/w0, w1, w2, ...
+// Uses compact RLE chunk files so only player-modified chunks touch disk (zero permanent RAM pool).
 namespace WorldSave {
-    static constexpr int MAX_SLOTS = 8;
-
     // Initializes SD root folder (<sdDevice>:/Blockgame/) and all game subfolders (worlds, textures, skins, mods, music, sfx).
     void init(bool fatReady, const char* sdRootPrefix = nullptr);
     bool isAvailable();
@@ -35,10 +33,14 @@ namespace WorldSave {
     // Builds an absolute SD-root path inside <sdDevice>:/Blockgame/ (e.g. subPath = "textures/terrain.png").
     void buildPath(char* out, size_t cap, const char* subPath = nullptr);
 
-    // Scans w0..w7 and returns count of populated slots into outList[0..MAX_SLOTS-1].
-    int  listWorlds(WorldSlotMeta* outList, int maxOut);
+    // Scans /Blockgame/worlds/ for ALL saved worlds (unlimited count!).
+    // Allocates sorted slot ID array into *outIds (caller frees with free()); returns count.
+    int  listWorldSlotIds(int** outIds);
 
-    // Allocates a free slot directory (0..MAX_SLOTS-1) and fills default name. Returns -1 if full or no SD.
+    // Reads metadata for a single saved world slot (fast header-only read).
+    bool readWorldMeta(int slot, WorldSlotMeta& outMeta);
+
+    // Allocates the smallest unused slot directory (unlimited!) and fills default name. Returns -1 only if no SD.
     int  allocateFreeSlot(WorldType type, WorldSize size, char* outName, int nameCap);
 
     // Removes a saved world directory and all its chunk files.

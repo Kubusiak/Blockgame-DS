@@ -16,7 +16,7 @@ After launching `Blockgame.nds` once, the following layout is created at your SD
     ├── README.txt          # Quick reference of all paths
     ├── options.dat         # Saved game settings
     ├── achievements.dat    # Unlocked achievements progress
-    ├── worlds/             # Saved worlds (w0..w7)
+    ├── worlds/             # Unlimited saved worlds (w0, w1, w2, ...)
     ├── textures/           # Resource Packs (26.4 / 1.13–1.21 / 1.6–1.12 / classic)
     ├── skins/              # Custom player skins (.png, 64x64 or 64x32)
     ├── music/              # Custom music tracks (.mus)

@@ -6,6 +6,7 @@
 #include "player/Player.h"
 #include "player/Inventory.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <dirent.h>
@@ -88,7 +89,7 @@ namespace {
         static const char MSG[] =
             "Blockgame DS - SD Card Folder Structure\r\n"
             "=======================================\r\n\r\n"
-            "/Blockgame/worlds/    - Saved worlds (w0..w7)\r\n"
+            "/Blockgame/worlds/    - Unlimited saved worlds (w0, w1, w2, ...)\r\n"
             "/Blockgame/textures/  - Unzip any Minecraft 26.4 / 1.13..1.21 Resource Pack here!\r\n"
             "                        (e.g. /Blockgame/textures/assets/minecraft/textures/block/...)\r\n"
             "                        OR drop a named pack folder inside /Blockgame/textures/\r\n"
@@ -147,32 +148,96 @@ bool WorldSave::isAvailable() {
     return s_fatReady;
 }
 
-int WorldSave::listWorlds(WorldSlotMeta* outList, int maxOut) {
-    if (!s_fatReady || !outList || maxOut <= 0) return 0;
-    int found = 0;
-    for (int s = 0; s < MAX_SLOTS && found < maxOut; s++) {
-        char path[64];
-        levelFilePath(s, path, sizeof(path));
-        FILE* f = fopen(path, "rb");
-        if (!f) continue;
-        LevelFileData d;
-        const size_t n = fread(&d, 1, sizeof(d), f);
-        fclose(f);
-        if (n != sizeof(d) || d.magic != LEVEL_MAGIC || d.version != LEVEL_VER) continue;
-
-        WorldSlotMeta& m = outList[found++];
-        m.used = true;
-        m.slot = s;
-        memcpy(m.name, d.name, sizeof(m.name));
-        m.name[sizeof(m.name) - 1] = '\0';
-        m.seed      = d.seed;
-        m.worldSize = (WorldSize)(d.worldSize <= 2 ? d.worldSize : 0);
-        m.worldType = (WorldType)(d.worldType <= 1 ? d.worldType : 0);
-        m.creative  = (d.creative != 0);
-        m.worldTime = d.worldTime;
-        m.dimension = d.dimension;
+namespace {
+    bool parseWorldDirSlot(const char* name, int& outSlot) {
+        if (!name || (name[0] != 'w' && name[0] != 'W') || name[1] < '0' || name[1] > '9') return false;
+        int val = 0;
+        for (int i = 1; name[i]; i++) {
+            if (name[i] < '0' || name[i] > '9') return false;
+            if (val > 10000000) return false;
+            val = val * 10 + (name[i] - '0');
+        }
+        outSlot = val;
+        return true;
     }
-    return found;
+
+    int cmpIntAsc(const void* a, const void* b) {
+        const int ia = *(const int*)a;
+        const int ib = *(const int*)b;
+        return (ia < ib) ? -1 : (ia > ib ? 1 : 0);
+    }
+}
+
+bool WorldSave::readWorldMeta(int slot, WorldSlotMeta& outMeta) {
+    if (!s_fatReady || slot < 0) return false;
+    char path[64];
+    levelFilePath(slot, path, sizeof(path));
+    FILE* f = fopen(path, "rb");
+    if (!f) return false;
+    LevelFileData d;
+    const size_t n = fread(&d, 1, sizeof(d), f);
+    fclose(f);
+    if (n != sizeof(d) || d.magic != LEVEL_MAGIC || d.version != LEVEL_VER) return false;
+
+    outMeta.used        = true;
+    outMeta.slot        = slot;
+    memcpy(outMeta.name, d.name, sizeof(outMeta.name));
+    outMeta.name[sizeof(outMeta.name) - 1] = '\0';
+    outMeta.seed        = d.seed;
+    outMeta.worldSize   = (WorldSize)(d.worldSize <= 2 ? d.worldSize : 0);
+    outMeta.worldType   = (WorldType)(d.worldType <= 1 ? d.worldType : 0);
+    outMeta.creative    = (d.creative != 0);
+    outMeta.achDisabled = ((d.flags & 2u) != 0) || outMeta.creative || (outMeta.worldType == WT_SUPERFLAT);
+    outMeta.worldTime   = d.worldTime;
+    outMeta.dimension   = d.dimension;
+    return true;
+}
+
+int WorldSave::listWorldSlotIds(int** outIds) {
+    if (outIds) *outIds = nullptr;
+    if (!s_fatReady || !outIds) return 0;
+
+    char worldsDir[64];
+    WorldSave::buildPath(worldsDir, sizeof(worldsDir), "worlds");
+    DIR* dir = opendir(worldsDir);
+    if (!dir) return 0;
+
+    int* ids = nullptr;
+    int count = 0;
+    int cap = 0;
+
+    struct dirent* ent;
+    while ((ent = readdir(dir)) != nullptr) {
+        int slot = -1;
+        if (!parseWorldDirSlot(ent->d_name, slot)) continue;
+        // Verify level.dat exists & has valid magic before adding to list
+        char lp[64];
+        levelFilePath(slot, lp, sizeof(lp));
+        FILE* f = fopen(lp, "rb");
+        if (!f) continue;
+        uint32_t magic = 0;
+        uint16_t ver = 0;
+        const bool ok = (fread(&magic, 4, 1, f) == 1 && fread(&ver, 2, 1, f) == 1 &&
+                         magic == LEVEL_MAGIC && ver == LEVEL_VER);
+        fclose(f);
+        if (!ok) continue;
+
+        if (count >= cap) {
+            const int newCap = (cap == 0) ? 16 : (cap * 2);
+            int* grown = (int*)realloc(ids, (size_t)newCap * sizeof(int));
+            if (!grown) break;
+            ids = grown;
+            cap = newCap;
+        }
+        ids[count++] = slot;
+    }
+    closedir(dir);
+
+    if (count > 1) {
+        qsort(ids, (size_t)count, sizeof(int), cmpIntAsc);
+    }
+    *outIds = ids;
+    return count;
 }
 
 int WorldSave::allocateFreeSlot(WorldType type, WorldSize size, char* outName, int nameCap) {
@@ -180,27 +245,51 @@ int WorldSave::allocateFreeSlot(WorldType type, WorldSize size, char* outName, i
     ensureDir(s_rootDir);
     ensureSubDir("worlds");
 
-    for (int s = 0; s < MAX_SLOTS; s++) {
-        char path[64];
-        levelFilePath(s, path, sizeof(path));
-        struct stat st;
-        if (stat(path, &st) != 0) {
-            char dir[64];
-            slotDirPath(s, dir, sizeof(dir));
-            ensureDir(dir);
-            if (outName && nameCap > 0) {
-                const char* prefix = (type == WT_SUPERFLAT) ? "Flat" :
-                                     (size == WS_CLASSIC_128 ? "Classic" : "World");
-                snprintf(outName, (size_t)nameCap, "%s %d", prefix, s + 1);
-            }
-            return s;
+    // Single-pass scan for smallest unused slot ID (supports unlimited saves!)
+    uint32_t usedBits[32];   // fast bitmap for slots 0..1023
+    memset(usedBits, 0, sizeof(usedBits));
+    int maxSlot = -1;
+
+    char worldsDir[64];
+    WorldSave::buildPath(worldsDir, sizeof(worldsDir), "worlds");
+    DIR* dir = opendir(worldsDir);
+    if (dir) {
+        struct dirent* ent;
+        while ((ent = readdir(dir)) != nullptr) {
+            int s = -1;
+            if (!parseWorldDirSlot(ent->d_name, s)) continue;
+            char lp[64];
+            levelFilePath(s, lp, sizeof(lp));
+            struct stat st;
+            if (stat(lp, &st) != 0) continue;
+            if (s < 1024) usedBits[s >> 5] |= (1u << (s & 31));
+            if (s > maxSlot) maxSlot = s;
+        }
+        closedir(dir);
+    }
+
+    int freeSlot = -1;
+    for (int s = 0; s < 1024; s++) {
+        if ((usedBits[s >> 5] & (1u << (s & 31))) == 0) {
+            freeSlot = s;
+            break;
         }
     }
-    return -1;
+    if (freeSlot < 0) freeSlot = maxSlot + 1;
+
+    char dirPath[64];
+    slotDirPath(freeSlot, dirPath, sizeof(dirPath));
+    ensureDir(dirPath);
+    if (outName && nameCap > 0) {
+        const char* prefix = (type == WT_SUPERFLAT) ? "Flat" :
+                             (size == WS_CLASSIC_128 ? "Classic" : "World");
+        snprintf(outName, (size_t)nameCap, "%s %d", prefix, freeSlot + 1);
+    }
+    return freeSlot;
 }
 
 bool WorldSave::deleteSlot(int slot) {
-    if (!s_fatReady || slot < 0 || slot >= MAX_SLOTS) return false;
+    if (!s_fatReady || slot < 0) return false;
     char dirPath[64];
     slotDirPath(slot, dirPath, sizeof(dirPath));
 
@@ -223,7 +312,7 @@ bool WorldSave::deleteSlot(int slot) {
 
 bool WorldSave::saveLevel(int slot, const char* name, const World& world, const Player& player,
                           const Inventory& inv, int selectedSlot) {
-    if (!s_fatReady || slot < 0 || slot >= MAX_SLOTS) return false;
+    if (!s_fatReady || slot < 0) return false;
 
     char dir[64], path[64];
     slotDirPath(slot, dir, sizeof(dir));
@@ -275,7 +364,7 @@ bool WorldSave::saveLevel(int slot, const char* name, const World& world, const 
 }
 
 bool WorldSave::loadLevel(int slot, WorldSlotMeta& outMeta, Player& player, Inventory& inv, int& outSelectedSlot) {
-    if (!s_fatReady || slot < 0 || slot >= MAX_SLOTS) return false;
+    if (!s_fatReady || slot < 0) return false;
     char path[64];
     levelFilePath(slot, path, sizeof(path));
     FILE* f = fopen(path, "rb");
@@ -323,15 +412,15 @@ bool WorldSave::loadLevel(int slot, WorldSlotMeta& outMeta, Player& player, Inve
 }
 
 bool WorldSave::loadPets(int slot, uint8_t dimension) {
-    if (!s_fatReady || slot < 0 || slot >= MAX_SLOTS) return false;
+    if (!s_fatReady || slot < 0) return false;
     char petsPath[64];
     petsFilePath(slot, petsPath, sizeof(petsPath));
     return MobManager::loadTamedFromFile(petsPath, dimension);
 }
 
 bool WorldSave::saveChunk(int slot, const Chunk& chunk, uint8_t dimension) {
-    if (!s_fatReady || slot < 0 || slot >= MAX_SLOTS) return false;
-    char path[64];
+    if (!s_fatReady || slot < 0) return false;
+    char path[80];
     chunkFilePath(slot, chunk.cx(), chunk.cz(), dimension, path, sizeof(path));
     FILE* f = fopen(path, "wb");
     if (!f) return false;
@@ -378,8 +467,8 @@ bool WorldSave::saveChunk(int slot, const Chunk& chunk, uint8_t dimension) {
 }
 
 bool WorldSave::loadChunk(int slot, Chunk& chunk, uint8_t dimension) {
-    if (!s_fatReady || slot < 0 || slot >= MAX_SLOTS) return false;
-    char path[64];
+    if (!s_fatReady || slot < 0) return false;
+    char path[80];
     chunkFilePath(slot, chunk.cx(), chunk.cz(), dimension, path, sizeof(path));
     FILE* f = fopen(path, "rb");
     if (!f) return false;

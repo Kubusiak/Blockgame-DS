@@ -329,6 +329,7 @@ int main() {
             g_world.update(g_player.x, g_player.eyeY(), g_player.z, 10);
             UiScreens::updateLoadingProgress(g_world.loadPercent());
             if (g_world.isInitialWindowReady()) {
+                UiScreens::updateLoadingProgress(100);
                 if (g_portalTransfer) {
                     const int px = fx::floorToInt(g_player.x);
                     int py = fx::clamp(fx::floorToInt(g_player.y), 26, 44);

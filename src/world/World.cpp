@@ -516,7 +516,7 @@ void World::update(fx::fx32 playerX, fx::fx32 playerY, fx::fx32 playerZ, uint32_
 }
 
 int World::loadPercent() const {
-    // Progress of the initial playable window (up to 5x5 = 16b radius) so world opens with full horizon & fog!
+    // Progress of the initial playable window (up to 5x5 = 16b radius) matching Step B's exact minSec -> smooth 0..100%!
     const int initR = (m_radius < 2) ? m_radius : 2;
     int score = 0, total = 0;
     for (int dz = -initR; dz <= initR; dz++) {
@@ -524,7 +524,7 @@ int World::loadPercent() const {
             total += 2;
             const Chunk* c = findChunk(m_centerCX + dx, m_centerCZ + dz);
             if (!c || !c->generated()) continue;
-            const int minSec = (m_dimension == 0 && (fx::abs(dx) >= 2 || fx::abs(dz) >= 2))
+            const int minSec = (m_dimension == 0 && !m_wasUnderground)
                              ? fx::maxVal(0, c->minSurfSec() - 1) : 0;
             score += c->hasDirtySection(minSec) ? 1 : 2;
         }
@@ -533,13 +533,13 @@ int World::loadPercent() const {
 }
 
 bool World::isInitialWindowReady() const {
-    // Ready to reveal 3D once inner 5x5 (16 blocks) is generated & meshed (rings 3..4 stream smoothly behind fog!)
+    // Ready to reveal 3D the instant inner 5x5 surface/ground sections are meshed (rings 3..4 & deep caves stream behind fog!)
     const int initR = (m_radius < 2) ? m_radius : 2;
     for (int dz = -initR; dz <= initR; dz++) {
         for (int dx = -initR; dx <= initR; dx++) {
             const Chunk* c = findChunk(m_centerCX + dx, m_centerCZ + dz);
             if (!c || !c->generated()) return false;
-            const int minSec = (m_dimension == 0 && (fx::abs(dx) >= 2 || fx::abs(dz) >= 2))
+            const int minSec = (m_dimension == 0 && !m_wasUnderground)
                              ? fx::maxVal(0, c->minSurfSec() - 1) : 0;
             if (c->hasDirtySection(minSec)) return false;
         }

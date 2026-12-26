@@ -18,6 +18,7 @@
 #include "player/Inventory.h"
 #include "core/Profiler.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -44,20 +45,47 @@ namespace {
     int s_netherScroll = 0;
     int s_titleAnimTick = 0;
 
-    WorldSlotMeta s_savedWorlds[WorldSave::MAX_SLOTS];
-    int s_savedCount = 0;
-    int s_worldListSel = 0;
-    int s_worldListScroll = 0;
-    bool s_confirmDelete = false;
-    char s_saveBanner[28] = "";
+    // Unlimited saved world slots: dynamic ID array while on Title Menu (freed during gameplay -> 0 B permanent RAM!)
+    int*          s_worldSlotIds = nullptr;
+    WorldSlotMeta s_visWorlds[4];
+    int           s_visScrollCached = -1;
+    int           s_savedCount = 0;
+    int           s_worldListSel = 0;
+    int           s_worldListScroll = 0;
+    bool          s_confirmDelete = false;
+    char          s_saveBanner[28] = "";
+
+    void releaseWorldList() {
+        if (s_worldSlotIds) {
+            free(s_worldSlotIds);
+            s_worldSlotIds = nullptr;
+        }
+        s_savedCount = 0;
+        s_visScrollCached = -1;
+    }
+
+    void syncVisibleWorlds(bool force = false) {
+        if (!force && s_visScrollCached == s_worldListScroll) return;
+        s_visScrollCached = s_worldListScroll;
+        for (int row = 0; row < 4; row++) {
+            const int idx = s_worldListScroll + row;
+            s_visWorlds[row] = WorldSlotMeta{};
+            if (idx >= 0 && idx < s_savedCount && s_worldSlotIds) {
+                WorldSave::readWorldMeta(s_worldSlotIds[idx], s_visWorlds[row]);
+            }
+        }
+    }
 
     void refreshWorldList() {
-        s_savedCount = WorldSave::listWorlds(s_savedWorlds, WorldSave::MAX_SLOTS);
+        releaseWorldList();
+        s_savedCount = WorldSave::listWorldSlotIds(&s_worldSlotIds);
         if (s_worldListSel >= s_savedCount) s_worldListSel = s_savedCount > 0 ? s_savedCount - 1 : 0;
+        if (s_worldListSel < 0) s_worldListSel = 0;
         if (s_worldListScroll > s_worldListSel) s_worldListScroll = s_worldListSel;
         if (s_worldListSel >= s_worldListScroll + 4) s_worldListScroll = s_worldListSel - 3;
         if (s_worldListScroll < 0) s_worldListScroll = 0;
         s_confirmDelete = false;
+        syncVisibleWorlds(true);
     }
 
     // Loading screen state
@@ -896,23 +924,31 @@ namespace {
                                  (s_skinSel == cfg.skinId) ? LceStyle::BTN_NORMAL : LceStyle::BTN_GREEN);
             LceStyle::drawButton(s_subBack, 186, 158, 62, 24, "Back", LceStyle::BTN_NORMAL);
         } else if (s_titlePage == TP_SELECT_WORLD) {
+            syncVisibleWorlds();
             LceStyle::drawRaisedBox(s_subBack, 8, 6, 240, 162, 0x2E313A, 0x5E6474, 0x1A1C22);
-            Font::draw(s_subBack, "SELECT WORLD", 16, 12, 0xFFFF55);
-            const char* sdStr = WorldSave::isAvailable() ? "SD OK" : "RAM Only";
-            Font::draw(s_subBack, sdStr, 240 - Font::width(sdStr), 12, WorldSave::isAvailable() ? 0x80FF80 : 0xFFB040);
+            char hdr[32];
+            if (s_savedCount > 0) snprintf(hdr, sizeof(hdr), "SELECT WORLD (%d)", s_savedCount);
+            else                  snprintf(hdr, sizeof(hdr), "SELECT WORLD");
+            Font::draw(s_subBack, hdr, 16, 12, 0xFFFF55);
+            char rHdr[24];
+            if (s_savedCount > 0) snprintf(rHdr, sizeof(rHdr), "%d/%d", s_worldListSel + 1, s_savedCount);
+            else                  snprintf(rHdr, sizeof(rHdr), "%s", WorldSave::isAvailable() ? "SD OK" : "RAM Only");
+            Font::draw(s_subBack, rHdr, 240 - Font::width(rHdr), 12, WorldSave::isAvailable() ? 0x80FF80 : 0xFFB040);
 
             if (s_savedCount == 0) {
                 LceStyle::drawRecessedBox(s_subBack, 16, 26, 224, 102, 0x22252C, 0x141518, 0x525662);
                 Font::drawCentered(s_subBack, WorldSave::isAvailable() ? "No saved worlds yet" : "SD / DLDI unavailable", 128, 56, 0xD0D6E0);
                 Font::drawCentered(s_subBack, "Tap 'New' to create a world!", 128, 76, 0x98C8FF);
             } else {
+                const bool hasScroll = (s_savedCount > 4);
+                const int rowW = hasScroll ? 206 : 224;
                 for (int row = 0; row < 4; row++) {
                     const int idx = s_worldListScroll + row;
                     const int ry = 26 + row * 26;
                     if (idx < s_savedCount) {
-                        const WorldSlotMeta& m = s_savedWorlds[idx];
+                        const WorldSlotMeta& m = s_visWorlds[row];
                         const bool sel = (idx == s_worldListSel);
-                        LceStyle::drawRaisedBox(s_subBack, 16, ry, 224, 23,
+                        LceStyle::drawRaisedBox(s_subBack, 16, ry, rowW, 23,
                                                 sel ? 0x5A6A98 : 0x3D414C,
                                                 sel ? 0xFFF6A8 : 0x626776,
                                                 sel ? 0x2E3858 : 0x20222A);
@@ -921,10 +957,22 @@ namespace {
                         const char* sz = (m.worldType == WT_SUPERFLAT) ? "Flat" :
                                          (m.worldSize == WS_CLASSIC_128 ? "128" : (m.worldSize == WS_MEDIUM_256 ? "256" : "Inf"));
                         snprintf(tag, sizeof(tag), "%s %s", m.creative ? "Crea" : "Surv", sz);
-                        Font::draw(s_subBack, tag, 234 - Font::width(tag), ry + 7, 0xC8D2E0);
+                        Font::draw(s_subBack, tag, 16 + rowW - 6 - Font::width(tag), ry + 7, 0xC8D2E0);
                     } else {
-                        LceStyle::drawRecessedBox(s_subBack, 16, ry, 224, 23, 0x252830, 0x181A20, 0x3E424D);
+                        LceStyle::drawRecessedBox(s_subBack, 16, ry, rowW, 23, 0x252830, 0x181A20, 0x3E424D);
                     }
+                }
+                if (hasScroll) {
+                    // Touch Up / Down scroll arrows + proportional scrollbar thumb for unlimited worlds!
+                    LceStyle::drawButton(s_subBack, 226, 26, 16, 16, "^", s_worldListScroll > 0 ? LceStyle::BTN_NORMAL : LceStyle::BTN_DISABLED);
+                    LceStyle::drawButton(s_subBack, 226, 111, 16, 16, "v", (s_worldListScroll + 4 < s_savedCount) ? LceStyle::BTN_NORMAL : LceStyle::BTN_DISABLED);
+                    LceStyle::drawRecessedBox(s_subBack, 228, 44, 12, 65, 0x1A1C22, 0x101216, 0x464B58);
+                    const int maxScr = s_savedCount - 4;
+                    const int trackH = 61;
+                    int thumbH = (trackH * 4) / s_savedCount;
+                    if (thumbH < 10) thumbH = 10;
+                    const int thumbY = 46 + (maxScr > 0 ? ((trackH - thumbH) * s_worldListScroll) / maxScr : 0);
+                    LceStyle::fillRect(s_subBack, 230, thumbY, 238, thumbY + thumbH, LceStyle::rgb15(0x88A0D0));
                 }
             }
 
@@ -934,7 +982,7 @@ namespace {
             LceStyle::drawButton(s_subBack, 150, 136, 46, 24, s_confirmDelete ? "Sure?" : "Del",
                                  hasSel ? LceStyle::BTN_DANGER : LceStyle::BTN_DISABLED);
             LceStyle::drawButton(s_subBack, 200, 136, 40, 24, "Back",  LceStyle::BTN_NORMAL);
-            Font::drawCentered(s_subBack, "A:Load  X:New  Y:Del  B:Back", 128, 174, 0xD0D6E0);
+            Font::drawCentered(s_subBack, s_savedCount > 4 ? "A:Load X:New Y:Del L/R:Page" : "A:Load  X:New  Y:Del  B:Back", 128, 174, 0xD0D6E0);
         } else if (s_titlePage == TP_CREATE) {
             LceStyle::drawRaisedBox(s_subBack, 10, 6, 236, 164, 0x2E313A, 0x5E6474, 0x1A1C22);
             Font::drawCentered(s_subBack, "CREATE NEW WORLD", 128, 14, 0xFFFF55);
@@ -1556,8 +1604,8 @@ bool UiScreens::animateTitleBottom(const GameSettings& cfg, int netherScroll, in
 }
 
 int UiScreens::selectedLoadSlot() {
-    if (s_worldListSel >= 0 && s_worldListSel < s_savedCount) {
-        return s_savedWorlds[s_worldListSel].slot;
+    if (s_worldListSel >= 0 && s_worldListSel < s_savedCount && s_worldSlotIds) {
+        return s_worldSlotIds[s_worldListSel];
     }
     return -1;
 }
@@ -1682,17 +1730,36 @@ TitleAction UiScreens::updateTitle(GameSettings& cfg, u32 keysDown, bool touchDo
     }
 
     if (s_titlePage == TP_SELECT_WORLD) {
-        if ((keysDown & KEY_UP) && s_savedCount > 0) {
-            s_worldListSel = (s_worldListSel + s_savedCount - 1) % s_savedCount;
+        auto clampScroll = [&]() {
             if (s_worldListSel < s_worldListScroll) s_worldListScroll = s_worldListSel;
             if (s_worldListSel >= s_worldListScroll + 4) s_worldListScroll = s_worldListSel - 3;
+            const int maxScr = s_savedCount > 4 ? (s_savedCount - 4) : 0;
+            if (s_worldListScroll < 0) s_worldListScroll = 0;
+            if (s_worldListScroll > maxScr) s_worldListScroll = maxScr;
+        };
+        if ((keysDown & KEY_UP) && s_savedCount > 0) {
+            s_worldListSel = (s_worldListSel + s_savedCount - 1) % s_savedCount;
+            clampScroll();
             s_confirmDelete = false;
             redraw = true;
         }
         if ((keysDown & KEY_DOWN) && s_savedCount > 0) {
             s_worldListSel = (s_worldListSel + 1) % s_savedCount;
-            if (s_worldListSel < s_worldListScroll) s_worldListScroll = s_worldListSel;
-            if (s_worldListSel >= s_worldListScroll + 4) s_worldListScroll = s_worldListSel - 3;
+            clampScroll();
+            s_confirmDelete = false;
+            redraw = true;
+        }
+        if ((keysDown & KEY_L) && s_savedCount > 4) {
+            Sfx::uiClick();
+            s_worldListSel = (s_worldListSel >= 4) ? (s_worldListSel - 4) : 0;
+            clampScroll();
+            s_confirmDelete = false;
+            redraw = true;
+        }
+        if ((keysDown & KEY_R) && s_savedCount > 4) {
+            Sfx::uiClick();
+            s_worldListSel = (s_worldListSel + 4 < s_savedCount) ? (s_worldListSel + 4) : (s_savedCount - 1);
+            clampScroll();
             s_confirmDelete = false;
             redraw = true;
         }
@@ -1712,10 +1779,10 @@ TitleAction UiScreens::updateTitle(GameSettings& cfg, u32 keysDown, bool touchDo
             drawTitleScreen(cfg);
             return TA_NONE;
         }
-        if ((keysDown & KEY_Y) && s_savedCount > 0) {
+        if ((keysDown & KEY_Y) && s_savedCount > 0 && s_worldSlotIds) {
             Sfx::uiClick();
             if (s_confirmDelete) {
-                WorldSave::deleteSlot(s_savedWorlds[s_worldListSel].slot);
+                WorldSave::deleteSlot(s_worldSlotIds[s_worldListSel]);
                 refreshWorldList();
             } else {
                 s_confirmDelete = true;
@@ -1723,7 +1790,32 @@ TitleAction UiScreens::updateTitle(GameSettings& cfg, u32 keysDown, bool touchDo
             redraw = true;
         }
         if (touchDown) {
-            if (tx >= 16 && tx <= 240 && ty >= 26 && ty <= 127 && s_savedCount > 0) {
+            const bool hasScroll = (s_savedCount > 4);
+            const int listRight = hasScroll ? 222 : 240;
+            if (hasScroll && tx >= 224 && tx <= 246 && ty >= 24 && ty <= 130) {
+                const int maxScr = s_savedCount - 4;
+                if (ty <= 42 && s_worldListScroll > 0) {
+                    Sfx::uiClick();
+                    s_worldListScroll--;
+                    if (s_worldListSel >= s_worldListScroll + 4) s_worldListSel = s_worldListScroll + 3;
+                    s_confirmDelete = false;
+                    redraw = true;
+                } else if (ty >= 109 && s_worldListScroll < maxScr) {
+                    Sfx::uiClick();
+                    s_worldListScroll++;
+                    if (s_worldListSel < s_worldListScroll) s_worldListSel = s_worldListScroll;
+                    s_confirmDelete = false;
+                    redraw = true;
+                } else if (ty > 42 && ty < 109) {
+                    Sfx::uiClick();
+                    s_worldListScroll = ((ty - 44) * maxScr) / 64;
+                    if (s_worldListScroll < 0) s_worldListScroll = 0;
+                    if (s_worldListScroll > maxScr) s_worldListScroll = maxScr;
+                    s_worldListSel = s_worldListScroll;
+                    s_confirmDelete = false;
+                    redraw = true;
+                }
+            } else if (tx >= 16 && tx <= listRight && ty >= 26 && ty <= 127 && s_savedCount > 0) {
                 const int row = (ty - 26) / 26;
                 const int idx = s_worldListScroll + row;
                 if (idx >= 0 && idx < s_savedCount) {
@@ -1741,10 +1833,10 @@ TitleAction UiScreens::updateTitle(GameSettings& cfg, u32 keysDown, bool touchDo
                     Sfx::uiClick();
                     s_titlePage = TP_CREATE; s_titleSel = 0; s_confirmDelete = false;
                     redraw = true;
-                } else if (tx >= 150 && tx <= 196 && s_savedCount > 0) {
+                } else if (tx >= 150 && tx <= 196 && s_savedCount > 0 && s_worldSlotIds) {
                     Sfx::uiClick();
                     if (s_confirmDelete) {
-                        WorldSave::deleteSlot(s_savedWorlds[s_worldListSel].slot);
+                        WorldSave::deleteSlot(s_worldSlotIds[s_worldListSel]);
                         refreshWorldList();
                     } else {
                         s_confirmDelete = true;
@@ -1834,6 +1926,7 @@ TitleAction UiScreens::updateTitle(GameSettings& cfg, u32 keysDown, bool touchDo
 }
 
 void UiScreens::showLoading(const char* title) {
+    releaseWorldList();
     SubOam::hide();
     // Top screen LCE Loading Card (drawn directly onto BG3 Bank B)
     u16* top = HudOverlay::buffer();
