@@ -27,6 +27,7 @@ enum FieldTipId : uint8_t {
 //   - Toggleable F3 diagnostics overlay (Debug HUD key)
 namespace HudOverlay {
     void init();
+    void reloadIcons();
     void clear();
     void drawTitleHeader(const char* splashText);
     void drawDeathScreen(const Player& player);

@@ -8,6 +8,7 @@
 #include "ui/SkinManager.h"
 #include "ui/Achievements.h"
 #include "video/AtlasGen.h"
+#include "video/PngLoader.h"
 #include "video/SubOam.h"
 #include "world/World.h"
 #include "world/WorldSave.h"
@@ -29,11 +30,13 @@ namespace {
 
     // Title / Press START / Main Menu / Select World / Create / Options / TU5 Skins / Achievements / Manual
     enum TitlePage : uint8_t { TP_PRESS_START = 0, TP_MAIN, TP_SELECT_WORLD, TP_CREATE, TP_OPTIONS, TP_SKINS, TP_ACHIEVEMENTS, TP_MANUAL };
-    enum OptionsPage : uint8_t { OPT_HUB = 0, OPT_CONTROLS, OPT_MAPPING, OPT_GRAPHICS, OPT_SOUND, OPT_CREDITS };
+    enum OptionsPage : uint8_t { OPT_HUB = 0, OPT_CONTROLS, OPT_MAPPING, OPT_GRAPHICS, OPT_PACKS, OPT_SOUND, OPT_CREDITS };
 
     TitlePage   s_titlePage = TP_PRESS_START;
     OptionsPage s_optPage   = OPT_HUB;
     int  s_optSel           = 0;
+    int  s_packSel          = 0;
+    int  s_packScroll       = 0;
     int  s_mapSel           = 0;
     int  s_mapScroll        = 0;
     bool s_remapActive      = false;
@@ -382,6 +385,7 @@ namespace {
         else if (iconKind == 1) drawDsIcon(fb, 6, 3);
         else if (iconKind == 2) drawMonitorIcon(fb, 6, 3);
         else if (iconKind == 3) drawSpeakerIcon(fb, 6, 3);
+        else if (iconKind == 5) Atlas::drawItemIcon(fb, 6, 3, 16, BLK_GRASS);
         else                    drawManualIcon(fb, 6, 3);
         Font::drawCentered(fb, title, 128, 7, 0x26282C, 1, false);
         // Subtle touch-back button on right end of header
@@ -430,6 +434,7 @@ namespace {
         if (iconKind == 0)      drawDsIcon(fb, ix, iy);
         else if (iconKind == 1) drawMonitorIcon(fb, ix, iy);
         else if (iconKind == 2) drawSpeakerIcon(fb, ix, iy);
+        else if (iconKind == 4) Atlas::drawItemIcon(fb, ix, iy, 16, BLK_GRASS);
         else                    drawManualIcon(fb, ix, iy);
         const int ty = y + (h - 7) / 2;
         Font::draw(fb, label, x + 28, ty + 1, 0xE6E8EC, 1, false);
@@ -549,11 +554,12 @@ namespace {
 
         if (s_optPage == OPT_HUB) {
             drawOptionsHeader(s_subBack, "Options", 0);
-            drawOptHubButton(s_subBack, 14, 32,  228, 25, "Controls", 0, s_optSel == 0);
-            drawOptHubButton(s_subBack, 14, 62,  228, 25, "Graphics", 1, s_optSel == 1);
-            drawOptHubButton(s_subBack, 14, 92,  228, 25, "Sound",    2, s_optSel == 2);
-            drawOptHubButton(s_subBack, 14, 122, 228, 25, "Credits",  3, s_optSel == 3);
-            drawLightButton (s_subBack, 68, 156, 120, 24, "Back",        s_optSel == 4);
+            drawOptHubButton(s_subBack, 14, 28,  228, 22, "Controls",       0, s_optSel == 0);
+            drawOptHubButton(s_subBack, 14, 54,  228, 22, "Graphics",       1, s_optSel == 1);
+            drawOptHubButton(s_subBack, 14, 80,  228, 22, "Resource Packs", 4, s_optSel == 2);
+            drawOptHubButton(s_subBack, 14, 106, 228, 22, "Sound",          2, s_optSel == 3);
+            drawOptHubButton(s_subBack, 14, 132, 228, 22, "Credits",        3, s_optSel == 4);
+            drawLightButton (s_subBack, 68, 160, 120, 22, "Back",              s_optSel == 5);
         } else if (s_optPage == OPT_CONTROLS) {
             drawOptionsHeader(s_subBack, "Controls", 1);
             char camBuf[32];
@@ -636,6 +642,55 @@ namespace {
             Font::draw(s_subBack, "Field Guide Tips", 16, 135, s_optSel == 4 ? 0xFFFF88 : 0xF0F2F6);
             drawToggleSwitch(s_subBack, 200, 131, cfg.showTips, s_optSel == 4);
             drawLightButton(s_subBack, 68, 160, 120, 22, "Back", s_optSel == 5);
+        } else if (s_optPage == OPT_PACKS) {
+            drawOptionsHeader(s_subBack, "Resource Packs", 5);
+            const int cnt = PngLoader::resourcePackCount();
+            const int act = PngLoader::activeResourcePackIndex();
+            if (s_packSel >= cnt) s_packSel = (cnt > 0) ? (cnt - 1) : 0;
+            if (s_packSel < 0) s_packSel = 0;
+            if (s_packSel < s_packScroll) s_packScroll = s_packSel;
+            if (s_packSel >= s_packScroll + 4) s_packScroll = s_packSel - 3;
+            if (s_packScroll < 0) s_packScroll = 0;
+
+            const bool hasScroll = (cnt > 4);
+            const int rowW = hasScroll ? 212 : 232;
+            for (int r = 0; r < 4; r++) {
+                const int idx = s_packScroll + r;
+                const int ry = 28 + r * 26;
+                if (idx < cnt) {
+                    const bool sel = (idx == s_packSel);
+                    const bool isAct = (idx == act);
+                    LceStyle::drawRaisedBox(s_subBack, 12, ry, rowW, 24,
+                                            isAct ? (sel ? 0x426C48 : 0x325238) : (sel ? 0x526288 : 0x343842),
+                                            sel ? 0xFFF688 : (isAct ? 0x72C07A : 0x5C6270),
+                                            0x1A1C22,
+                                            sel ? 0xFFF278 : 0x101216);
+                    char shortName[24];
+                    snprintf(shortName, sizeof(shortName), "%.22s", PngLoader::resourcePackName(idx));
+                    Font::draw(s_subBack, shortName, 18, ry + 3, sel ? 0xFFFF88 : 0xFFFFFF, 1, true);
+                    Font::draw(s_subBack, PngLoader::resourcePackSubtitle(idx), 18, ry + 13, 0xB8C4D4, 1, false);
+                    if (isAct) {
+                        const char* tag = "ACTIVE";
+                        Font::draw(s_subBack, tag, 12 + rowW - 6 - Font::width(tag), ry + 4, 0x78FF88, 1, true);
+                    }
+                } else {
+                    LceStyle::drawRecessedBox(s_subBack, 12, ry, rowW, 24, 0x22252C, 0x16181E, 0x3A3E48);
+                }
+            }
+            if (hasScroll) {
+                LceStyle::drawButton(s_subBack, 228, 28, 16, 48, "^", s_packScroll > 0 ? LceStyle::BTN_NORMAL : LceStyle::BTN_DISABLED);
+                LceStyle::drawButton(s_subBack, 228, 82, 16, 48, "v", (s_packScroll + 4 < cnt) ? LceStyle::BTN_NORMAL : LceStyle::BTN_DISABLED);
+            }
+
+            Font::drawCentered(s_subBack, cnt > 1 ? "Tap pack + Apply   (/Blockgame/textures/)"
+                                                  : "Drop packs in /Blockgame/textures/",
+                               128, 138, 0xB8C4D4);
+
+            const bool alreadyAct = (s_packSel == act);
+            LceStyle::drawButton(s_subBack, 12,  154, 92, 24, alreadyAct ? "Active" : "Apply",
+                                 alreadyAct ? LceStyle::BTN_NORMAL : LceStyle::BTN_GREEN);
+            LceStyle::drawButton(s_subBack, 110, 154, 72, 24, "Refresh", LceStyle::BTN_NORMAL);
+            LceStyle::drawButton(s_subBack, 188, 154, 56, 24, "Back",    LceStyle::BTN_NORMAL);
         } else if (s_optPage == OPT_SOUND) {
             drawOptionsHeader(s_subBack, "Sound", 3);
             Font::draw(s_subBack, "Music (CC0)", 16, 40, s_optSel == 0 ? 0xFFFF88 : 0xF0F2F6);
@@ -710,28 +765,97 @@ namespace {
         bool redraw = false;
 
         if (s_optPage == OPT_HUB) {
-            if (keysDown & KEY_UP)   { s_optSel = (s_optSel + 4) % 5; redraw = true; }
-            if (keysDown & KEY_DOWN) { s_optSel = (s_optSel + 1) % 5; redraw = true; }
+            if (keysDown & KEY_UP)   { s_optSel = (s_optSel + 5) % 6; redraw = true; }
+            if (keysDown & KEY_DOWN) { s_optSel = (s_optSel + 1) % 6; redraw = true; }
             if ((keysDown & KEY_B) || headerBack) { Sfx::uiClick(); return true; }
             int act = (keysDown & KEY_A) ? s_optSel : -1;
             if (touchDown) {
                 if (tx >= 14 && tx <= 242) {
-                    if (ty >= 32 && ty <= 57)        act = 0;
-                    else if (ty >= 62 && ty <= 87)   act = 1;
-                    else if (ty >= 92 && ty <= 117)  act = 2;
-                    else if (ty >= 122 && ty <= 147) act = 3;
-                    else if (ty >= 156 && ty <= 180) act = 4;
+                    if (ty >= 28 && ty <= 50)        act = 0;
+                    else if (ty >= 54 && ty <= 76)   act = 1;
+                    else if (ty >= 80 && ty <= 102)  act = 2;
+                    else if (ty >= 106 && ty <= 128) act = 3;
+                    else if (ty >= 132 && ty <= 154) act = 4;
+                    else if (ty >= 160 && ty <= 182) act = 5;
                 }
             }
-            if (act == 4) { Sfx::uiClick(); return true; }
+            if (act == 5) { Sfx::uiClick(); return true; }
             if (act >= 0) {
                 Sfx::uiClick();
                 s_optSel = 0;
                 if (act == 0)      s_optPage = OPT_CONTROLS;
                 else if (act == 1) s_optPage = OPT_GRAPHICS;
-                else if (act == 2) s_optPage = OPT_SOUND;
-                else if (act == 3) s_optPage = OPT_CREDITS;
+                else if (act == 2) {
+                    PngLoader::scanResourcePacks();
+                    s_packSel = PngLoader::activeResourcePackIndex();
+                    s_packScroll = (s_packSel >= 4) ? (s_packSel - 3) : 0;
+                    s_optPage = OPT_PACKS;
+                }
+                else if (act == 3) s_optPage = OPT_SOUND;
+                else if (act == 4) s_optPage = OPT_CREDITS;
                 redraw = true;
+            }
+        } else if (s_optPage == OPT_PACKS) {
+            const int cnt = PngLoader::resourcePackCount();
+            auto applySelectedPack = [&]() {
+                if (s_packSel < 0 || s_packSel >= cnt) return;
+                if (s_packSel == PngLoader::activeResourcePackIndex()) { Sfx::uiClick(); return; }
+                // Show crisp modal while decoding PNGs into VRAM Bank D
+                LceStyle::drawRaisedBox(s_subBack, 28, 72, 200, 44, 0x222630, 0x7A849A, 0x101216, 0xFFF688);
+                Font::drawCentered(s_subBack, "Applying Resource Pack...", 128, 84, 0xFFFF70, 1, true);
+                Font::drawCentered(s_subBack, PngLoader::resourcePackName(s_packSel), 128, 99, 0xE0E6F0, 1, false);
+                presentSub(false);
+
+                PngLoader::setActiveResourcePack(s_packSel);
+                PngLoader::saveActiveResourcePack();
+                SkinManager::invalidateCache();
+                Atlas::reload(cfg.skinId);
+                HudOverlay::reloadIcons();
+                Sfx::craftDone();
+                outChanged = true;
+                redraw = true;
+            };
+
+            if ((keysDown & KEY_UP) && cnt > 0)   { s_packSel = (s_packSel + cnt - 1) % cnt; Sfx::uiClick(); redraw = true; }
+            if ((keysDown & KEY_DOWN) && cnt > 0) { s_packSel = (s_packSel + 1) % cnt; Sfx::uiClick(); redraw = true; }
+            if ((keysDown & KEY_B) || headerBack) { Sfx::uiClick(); s_optPage = OPT_HUB; s_optSel = 2; redraw = true; }
+            else if (keysDown & KEY_A)            { applySelectedPack(); }
+            if (touchDown) {
+                const bool hasScroll = (cnt > 4);
+                const int listRight = hasScroll ? 224 : 244;
+                if (hasScroll && tx >= 226 && tx <= 246 && ty >= 28 && ty <= 130) {
+                    if (ty < 78 && s_packScroll > 0) {
+                        s_packScroll--;
+                        if (s_packSel >= s_packScroll + 4) s_packSel = s_packScroll + 3;
+                        Sfx::uiClick(); redraw = true;
+                    } else if (ty >= 80 && s_packScroll + 4 < cnt) {
+                        s_packScroll++;
+                        if (s_packSel < s_packScroll) s_packSel = s_packScroll;
+                        Sfx::uiClick(); redraw = true;
+                    }
+                } else if (tx >= 12 && tx <= listRight && ty >= 28 && ty <= 130) {
+                    const int row = (ty - 28) / 26;
+                    const int idx = s_packScroll + row;
+                    if (row >= 0 && row < 4 && idx < cnt) {
+                        if (idx == s_packSel) {
+                            applySelectedPack();
+                        } else {
+                            s_packSel = idx;
+                            Sfx::uiClick();
+                            redraw = true;
+                        }
+                    }
+                } else if (ty >= 154 && ty <= 178) {
+                    if (tx >= 12 && tx <= 104)       { applySelectedPack(); }
+                    else if (tx >= 110 && tx <= 182) {
+                        PngLoader::scanResourcePacks();
+                        s_packSel = PngLoader::activeResourcePackIndex();
+                        s_packScroll = (s_packSel >= 4) ? (s_packSel - 3) : 0;
+                        Sfx::uiClick(); redraw = true;
+                    } else if (tx >= 188 && tx <= 244) {
+                        Sfx::uiClick(); s_optPage = OPT_HUB; s_optSel = 2; redraw = true;
+                    }
+                }
             }
         } else if (s_optPage == OPT_CONTROLS) {
             if (keysDown & KEY_UP)   { s_optSel = (s_optSel + 4) % 5; redraw = true; }
@@ -825,7 +949,7 @@ namespace {
         } else if (s_optPage == OPT_SOUND) {
             if (keysDown & KEY_UP)   { s_optSel = (s_optSel + 2) % 3; redraw = true; }
             if (keysDown & KEY_DOWN) { s_optSel = (s_optSel + 1) % 3; redraw = true; }
-            if ((keysDown & KEY_B) || headerBack) { Sfx::uiClick(); s_optPage = OPT_HUB; s_optSel = 2; redraw = true; }
+            if ((keysDown & KEY_B) || headerBack) { Sfx::uiClick(); s_optPage = OPT_HUB; s_optSel = 3; redraw = true; }
             int act = (keysDown & KEY_A) ? s_optSel : -1;
             if (touchDown && tx >= 14 && tx <= 242) {
                 if (ty >= 34 && ty <= 56)        act = 0;
@@ -834,10 +958,10 @@ namespace {
             }
             if (act == 0) { cfg.musicEnabled = !cfg.musicEnabled; MusicPlayer::setEnabled(cfg.musicEnabled); SkinManager::saveSettings(cfg); Sfx::uiClick(); s_optSel = 0; outChanged = true; redraw = true; }
             else if (act == 1) { cfg.sfxEnabled = !cfg.sfxEnabled; Sfx::setEnabled(cfg.sfxEnabled); SkinManager::saveSettings(cfg); if (cfg.sfxEnabled) Sfx::uiClick(); s_optSel = 1; outChanged = true; redraw = true; }
-            else if (act == 2) { Sfx::uiClick(); s_optPage = OPT_HUB; s_optSel = 2; redraw = true; }
+            else if (act == 2) { Sfx::uiClick(); s_optPage = OPT_HUB; s_optSel = 3; redraw = true; }
         } else {
             if ((keysDown & (KEY_B | KEY_A)) || headerBack || (touchDown && ty >= 154)) {
-                Sfx::uiClick(); s_optPage = OPT_HUB; s_optSel = 3; redraw = true;
+                Sfx::uiClick(); s_optPage = OPT_HUB; s_optSel = 4; redraw = true;
             }
         }
 

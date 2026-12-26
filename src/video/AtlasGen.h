@@ -156,6 +156,7 @@ namespace Atlas {
     };
 
     bool init();
+    bool reload(int skinId);           // hot-reloads active Resource Pack into VRAM Bank D (0 VRAM leak!)
     bool loadPlayerSkin(int skinId);   // replaces char texture in-place in VRAM Bank D (0 extra VRAM!)
     int  textureId();                  // terrain.png GL texture ID
     int  waterTextureId();             // dedicated 16x16 repeating built-in CC0 water texture ID

@@ -15,6 +15,7 @@ namespace SkinManager {
 
     // Scans /Blockgame/skins/ on SD card for custom BlockCraftDS .png skins (64x64 or 64x32).
     void init();
+    void invalidateCache();
     int  count();
 
     const char* name(int skinId);

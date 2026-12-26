@@ -12,6 +12,7 @@
 #include "audio/Sfx.h"
 #include "video/Renderer3D.h"
 #include "video/AtlasGen.h"
+#include "video/PngLoader.h"
 #include "video/SubOam.h"
 #include "world/World.h"
 #include "world/WorldSave.h"
@@ -222,6 +223,8 @@ int main() {
     if (fatOk && sdRoot[0]) chdir(sdRoot);
 
     WorldSave::init(fatOk, sdRoot);
+    PngLoader::scanResourcePacks();
+    PngLoader::loadSavedResourcePack();
     SkinManager::init();
     Renderer3D::init();
     HudOverlay::init();
@@ -229,8 +232,8 @@ int main() {
     // Show Kubusiak splash (top) + Blockgame CC0 disclaimer (bottom) while loading assets & title world!
     const uint32_t splashT0 = StartupSplash::show(nitroOk);
 
-    Atlas::init();
     SkinManager::loadSettings(g_cfg);
+    Atlas::init();
     Atlas::loadPlayerSkin(g_cfg.skinId);
     Achievements::init();
     Sfx::init(nitroOk);
@@ -607,13 +610,19 @@ int main() {
             Sfx::craftDone();
             UiScreens::markInventoryDirty();
         } else if (uiAct == GA_SETTINGS_CHANGED) {
+            static bool s_lastGrayFoliage = Atlas::isGrayscaleFoliage();
             SkinManager::saveSettings(g_cfg);
             Sfx::setEnabled(g_cfg.sfxEnabled);
             MusicPlayer::setEnabled(g_cfg.musicEnabled);
             g_world.setViewRadius(g_cfg.viewRadius);
+            if (Atlas::isGrayscaleFoliage() != s_lastGrayFoliage) {
+                s_lastGrayFoliage = Atlas::isGrayscaleFoliage();
+                g_world.markAllChunksDirty();
+            }
             const int effDist = prevInCave ? fx::minVal(g_cfg.viewRadius * 8, 18) : (g_cfg.viewRadius * 8);
             Renderer3D::setupProjection(effDist, g_player.eyeInWater, g_player.sprinting ? 78 : 70);
             HudOverlay::updateGameplay(g_player, g_world, g_cfg, true);
+            UiScreens::markInventoryDirty();
         }
 
         // Build abstract movement/jump input & apply smooth 60 Hz camera rotation from remapped actions

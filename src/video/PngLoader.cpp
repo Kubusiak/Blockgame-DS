@@ -569,6 +569,24 @@ bool PngLoader::loadToRgb256(const char* path, int dstW, int dstH,
     return ok;
 }
 
+    bool fileExists(const char* path) {
+        struct stat st;
+        return (stat(path, &st) == 0 && S_ISREG(st.st_mode));
+    }
+
+    bool looksLikeClassicSheetDir(const char* dir) {
+        char cand[128];
+        snprintf(cand, sizeof(cand), "%.96s/terrain.png", dir);
+        if (fileExists(cand)) return true;
+        snprintf(cand, sizeof(cand), "%.96s/items.png", dir);
+        if (fileExists(cand)) return true;
+        snprintf(cand, sizeof(cand), "%.96s/terrain.img.bin", dir);
+        if (fileExists(cand)) return true;
+        snprintf(cand, sizeof(cand), "%.96s/hud_icons.png", dir);
+        if (fileExists(cand)) return true;
+        return false;
+    }
+
     bool findAssetsTexSubdir(const char* parentDir, char* outTexRoot, size_t cap) {
         char assetsDir[112];
         snprintf(assetsDir, sizeof(assetsDir), "%.96s/assets", parentDir);
@@ -589,39 +607,202 @@ bool PngLoader::loadToRgb256(const char* path, int dstW, int dstH,
         return false;
     }
 
+    struct PackEntry {
+        char name[28];
+        char texRoot[128];    // folder with block/, item/, entity/, gui/ (empty if classic-only or Default)
+        char sheetDir[96];    // folder with loose terrain.png/items.png/etc. (empty if Default)
+        uint8_t kind;         // 0=Built-in Default, 1=26.4/Folder Pack, 2=Classic Sheet Pack
+    };
+
+    PackEntry s_packs[PngLoader::MAX_RESOURCE_PACKS];
+    int       s_packCount = 0;
+    int       s_activePack = 0;
+    bool      s_packsScanned = false;
+
+    void addPackEntry(const char* name, const char* texRoot, const char* sheetDir, uint8_t kind) {
+        if (s_packCount >= PngLoader::MAX_RESOURCE_PACKS) return;
+        PackEntry& e = s_packs[s_packCount++];
+        snprintf(e.name, sizeof(e.name), "%s", name);
+        snprintf(e.texRoot, sizeof(e.texRoot), "%s", texRoot ? texRoot : "");
+        snprintf(e.sheetDir, sizeof(e.sheetDir), "%s", sheetDir ? sheetDir : "");
+        e.kind = kind;
+    }
+
+void PngLoader::scanResourcePacks() {
+    char prevName[28] = "";
+    if (s_packsScanned && s_activePack >= 0 && s_activePack < s_packCount) {
+        snprintf(prevName, sizeof(prevName), "%s", s_packs[s_activePack].name);
+    }
+
+    s_packCount = 0;
+    addPackEntry("Default", "", "", 0);
+    s_packsScanned = true;
+
+    if (WorldSave::isAvailable()) {
+        char base[64];
+        WorldSave::buildPath(base, sizeof(base), "textures");
+
+        // 1. Loose pack directly inside /Blockgame/textures/ (assets/<ns>/textures, textures/, block/+item/, or terrain.png)
+        char rootTexRoot[128] = "";
+        bool rootHasFolderPack = false;
+        if (findAssetsTexSubdir(base, rootTexRoot, sizeof(rootTexRoot))) {
+            rootHasFolderPack = true;
+        } else {
+            char cand[128];
+            snprintf(cand, sizeof(cand), "%.56s/textures", base);
+            if (looksLikeTexRoot(cand)) {
+                snprintf(rootTexRoot, sizeof(rootTexRoot), "%s", cand);
+                rootHasFolderPack = true;
+            } else if (looksLikeTexRoot(base)) {
+                snprintf(rootTexRoot, sizeof(rootTexRoot), "%s", base);
+                rootHasFolderPack = true;
+            }
+        }
+        const bool rootHasClassic = looksLikeClassicSheetDir(base);
+        if (rootHasFolderPack || rootHasClassic) {
+            addPackEntry("Custom (textures/)", rootHasFolderPack ? rootTexRoot : "", base,
+                         rootHasFolderPack ? 1 : 2);
+        }
+
+        // 2. Named pack subfolders inside /Blockgame/textures/<PackName>/
+        DIR* dir = opendir(base);
+        if (dir) {
+            struct dirent* ent;
+            while ((ent = readdir(dir)) != nullptr && s_packCount < MAX_RESOURCE_PACKS) {
+                if (ent->d_name[0] == '.') continue;
+                // Skip structural folders belonging to a loose pack in textures/
+                if (strcmp(ent->d_name, "assets") == 0 || strcmp(ent->d_name, "block") == 0 ||
+                    strcmp(ent->d_name, "blocks") == 0 || strcmp(ent->d_name, "item") == 0 ||
+                    strcmp(ent->d_name, "items") == 0  || strcmp(ent->d_name, "entity") == 0 ||
+                    strcmp(ent->d_name, "gui") == 0    || strcmp(ent->d_name, "textures") == 0) {
+                    continue;
+                }
+                char sub[96];
+                snprintf(sub, sizeof(sub), "%.56s/%.32s", base, ent->d_name);
+                if (!dirExists(sub)) continue;
+
+                char subTexRoot[128] = "";
+                bool hasFolder = false;
+                if (findAssetsTexSubdir(sub, subTexRoot, sizeof(subTexRoot))) {
+                    hasFolder = true;
+                } else {
+                    char cand[128];
+                    snprintf(cand, sizeof(cand), "%.88s/textures", sub);
+                    if (looksLikeTexRoot(cand)) {
+                        snprintf(subTexRoot, sizeof(subTexRoot), "%s", cand);
+                        hasFolder = true;
+                    } else if (looksLikeTexRoot(sub)) {
+                        snprintf(subTexRoot, sizeof(subTexRoot), "%s", sub);
+                        hasFolder = true;
+                    }
+                }
+                const bool hasClassic = looksLikeClassicSheetDir(sub);
+                if (hasFolder || hasClassic) {
+                    char label[28];
+                    snprintf(label, sizeof(label), "%.27s", ent->d_name);
+                    addPackEntry(label, hasFolder ? subTexRoot : "", sub, hasFolder ? 1 : 2);
+                }
+            }
+            closedir(dir);
+        }
+    }
+
+    // Preserve active selection across refresh if still present
+    s_activePack = 0;
+    if (prevName[0]) {
+        for (int i = 0; i < s_packCount; i++) {
+            if (strcmp(s_packs[i].name, prevName) == 0) {
+                s_activePack = i;
+                break;
+            }
+        }
+    }
+}
+
+void PngLoader::loadSavedResourcePack() {
+    if (!s_packsScanned) scanResourcePacks();
+    if (!WorldSave::isAvailable()) { s_activePack = 0; return; }
+
+    char path[64];
+    WorldSave::buildPath(path, sizeof(path), "resourcepack.txt");
+    FILE* f = fopen(path, "rb");
+    if (!f) {
+        // First time (no explicit choice saved yet): auto-activate first found pack for seamless plug-and-play!
+        s_activePack = (s_packCount > 1) ? 1 : 0;
+        return;
+    }
+    char saved[32] = "";
+    const size_t n = fread(saved, 1, sizeof(saved) - 1, f);
+    fclose(f);
+    saved[n] = '\0';
+    // Strip trailing CR/LF
+    while (n > 0) {
+        const size_t len = strlen(saved);
+        if (len > 0 && (saved[len - 1] == '\n' || saved[len - 1] == '\r')) saved[len - 1] = '\0';
+        else break;
+    }
+    s_activePack = 0;
+    for (int i = 0; i < s_packCount; i++) {
+        if (strcmp(s_packs[i].name, saved) == 0) {
+            s_activePack = i;
+            break;
+        }
+    }
+}
+
+void PngLoader::saveActiveResourcePack() {
+    if (!WorldSave::isAvailable() || s_activePack < 0 || s_activePack >= s_packCount) return;
+    char path[64];
+    WorldSave::buildPath(path, sizeof(path), "resourcepack.txt");
+    FILE* f = fopen(path, "wb");
+    if (f) {
+        fwrite(s_packs[s_activePack].name, 1, strlen(s_packs[s_activePack].name), f);
+        fclose(f);
+    }
+}
+
+int PngLoader::resourcePackCount() {
+    if (!s_packsScanned) scanResourcePacks();
+    return s_packCount;
+}
+
+int PngLoader::activeResourcePackIndex() {
+    if (!s_packsScanned) scanResourcePacks();
+    return s_activePack;
+}
+
+bool PngLoader::setActiveResourcePack(int idx) {
+    if (!s_packsScanned) scanResourcePacks();
+    if (idx < 0 || idx >= s_packCount) return false;
+    s_activePack = idx;
+    return true;
+}
+
+const char* PngLoader::resourcePackName(int idx) {
+    if (!s_packsScanned) scanResourcePacks();
+    return (idx >= 0 && idx < s_packCount) ? s_packs[idx].name : "Default";
+}
+
+const char* PngLoader::resourcePackSubtitle(int idx) {
+    if (!s_packsScanned) scanResourcePacks();
+    if (idx < 0 || idx >= s_packCount || s_packs[idx].kind == 0) return "Built-in CC0 Textures";
+    return (s_packs[idx].kind == 1) ? "26.4 / Folder Pack" : "Classic Texture Sheet";
+}
+
 bool PngLoader::findResourcePackRoot(char* outTexRoot, size_t cap) {
     if (!outTexRoot || cap < 32 || !WorldSave::isAvailable()) return false;
-    char base[64];
-    WorldSave::buildPath(base, sizeof(base), "textures");
+    if (!s_packsScanned) scanResourcePacks();
+    if (s_activePack <= 0 || s_activePack >= s_packCount) return false;
+    if (s_packs[s_activePack].texRoot[0] == '\0') return false;
+    snprintf(outTexRoot, cap, "%s", s_packs[s_activePack].texRoot);
+    return true;
+}
 
-    // 1. Direct unpacked 26.4 / 1.13..1.21 pack: /Blockgame/textures/assets/<namespace>/textures/
-    if (findAssetsTexSubdir(base, outTexRoot, cap)) return true;
-
-    // 2. Direct flat pack: /Blockgame/textures/textures/
-    char cand[128];
-    snprintf(cand, sizeof(cand), "%.56s/textures", base);
-    if (looksLikeTexRoot(cand)) { snprintf(outTexRoot, cap, "%s", cand); return true; }
-
-    // 3. Direct bare folders: /Blockgame/textures/block/ + item/
-    if (looksLikeTexRoot(base)) { snprintf(outTexRoot, cap, "%s", base); return true; }
-
-    // 4. Named subfolder inside /Blockgame/textures/<PackName>/assets/<ns>/textures/ (or /textures/ or direct)
-    DIR* dir = opendir(base);
-    if (!dir) return false;
-    struct dirent* ent;
-    while ((ent = readdir(dir)) != nullptr) {
-        if (ent->d_name[0] == '.') continue;
-        char sub[96];
-        snprintf(sub, sizeof(sub), "%.56s/%.32s", base, ent->d_name);
-        if (!dirExists(sub)) continue;
-
-        if (findAssetsTexSubdir(sub, outTexRoot, cap)) { closedir(dir); return true; }
-
-        snprintf(cand, sizeof(cand), "%.88s/textures", sub);
-        if (looksLikeTexRoot(cand)) { closedir(dir); snprintf(outTexRoot, cap, "%s", cand); return true; }
-
-        if (looksLikeTexRoot(sub))  { closedir(dir); snprintf(outTexRoot, cap, "%s", sub);  return true; }
-    }
-    closedir(dir);
-    return false;
+bool PngLoader::getActiveSheetDir(char* outDir, size_t cap) {
+    if (!outDir || cap < 32 || !WorldSave::isAvailable()) return false;
+    if (!s_packsScanned) scanResourcePacks();
+    if (s_activePack <= 0 || s_activePack >= s_packCount) return false;
+    if (s_packs[s_activePack].sheetDir[0] == '\0') return false;
+    snprintf(outDir, cap, "%s", s_packs[s_activePack].sheetDir);
+    return true;
 }

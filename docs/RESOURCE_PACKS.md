@@ -16,6 +16,7 @@ After launching the ROM once, the following layout is created at your SD card ro
     ├── README.txt          # Quick reference of all paths
     ├── options.dat         # Saved game settings
     ├── controls.dat        # Saved button remappings & camera preset
+    ├── resourcepack.txt    # Active Resource Pack selection
     ├── achievements.dat    # Unlocked achievements progress
     ├── worlds/             # Unlimited saved worlds (w0, w1, w2, ...)
     ├── textures/           # Resource Packs (26.4 / 1.13–1.21 / 1.6–1.12 / classic)
@@ -35,8 +36,9 @@ After launching the ROM once, the following layout is created at your SD card ro
 ### Step-by-step:
 1. Download or create any standard voxel Resource Pack (e.g. a **26.4**, **1.21**, or **1.13+** pack).
 2. **Extract the `.zip` archive** on your PC (`BlockCraftDS` loads unpacked folders and `.png` files directly, not compressed `.zip` archives).
-3. Copy the extracted pack folder into **`/Blockgame/textures/`** on your SD card.
-4. Launch the game — the pack is detected and composited automatically during the startup splash screen.
+3. Copy the extracted pack folder into **`/Blockgame/textures/`** on your SD card (you can keep up to **15** different packs side by side!).
+4. Launch the game and open **Options → Resource Packs** (available from both the **Title Menu** and the **In-Game Pause Menu**).
+5. Select your pack (or **`Default`** to return to built-in CC0 textures) and tap **`Apply`** — textures, mobs, items, and HUD hot-reload live without restarting! Your selection is saved automatically in `/Blockgame/resourcepack.txt`.
 
 ### Supported folder layouts (pick any one):
 

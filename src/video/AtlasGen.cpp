@@ -31,22 +31,20 @@ namespace {
         return n == bytes;
     }
 
-    // Priority: 1) /Blockgame/textures/<name>.png  2) /Blockgame/textures/<name>.img.bin+.pal.bin  3) nitro:/gfx/<name>.*
+    // Priority: 1) active pack <dir>/<name>.png  2) active pack <dir>/<name>.img.bin+.pal.bin  3) nitro:/gfx/<name>.*
     bool loadSheetWithSdOverride(const char* name, int w, int h,
                                  uint8_t* outPx, uint16_t* outPal,
                                  bool allowTransparent, bool* outGrayTile0 = nullptr) {
         const size_t bytes = (size_t)w * (size_t)h;
-        if (WorldSave::isAvailable()) {
-            char rel[48], pPng[88], pImg[88], pPal[88];
-            snprintf(rel, sizeof(rel), "textures/%s.png", name);
-            WorldSave::buildPath(pPng, sizeof(pPng), rel);
+        char sheetDir[96];
+        if (PngLoader::getActiveSheetDir(sheetDir, sizeof(sheetDir))) {
+            char pPng[140], pImg[140], pPal[140];
+            snprintf(pPng, sizeof(pPng), "%.96s/%s.png", sheetDir, name);
             if (PngLoader::loadToRgb256(pPng, w, h, outPx, outPal, allowTransparent, outGrayTile0)) {
                 return true;
             }
-            snprintf(rel, sizeof(rel), "textures/%s.img.bin", name);
-            WorldSave::buildPath(pImg, sizeof(pImg), rel);
-            snprintf(rel, sizeof(rel), "textures/%s.pal.bin", name);
-            WorldSave::buildPath(pPal, sizeof(pPal), rel);
+            snprintf(pImg, sizeof(pImg), "%.96s/%s.img.bin", sheetDir, name);
+            snprintf(pPal, sizeof(pPal), "%.96s/%s.pal.bin", sheetDir, name);
             if (loadBin(pImg, outPx, bytes) && loadBin(pPal, outPal, 256 * sizeof(uint16_t))) {
                 if (outGrayTile0) *outGrayTile0 = false;
                 return true;
@@ -57,6 +55,21 @@ namespace {
         snprintf(nPal, sizeof(nPal), "nitro:/gfx/%s.pal.bin", name);
         if (outGrayTile0) *outGrayTile0 = false;
         return loadBin(nImg, outPx, bytes) && loadBin(nPal, outPal, 256 * sizeof(uint16_t));
+    }
+
+    void freeLoadedTextures() {
+        if (s_waterTexId >= 0 && s_waterTexId != s_terrainTexId) glDeleteTextures(1, &s_waterTexId);
+        if (s_sandTexId  >= 0 && s_sandTexId  != s_terrainTexId) glDeleteTextures(1, &s_sandTexId);
+        if (s_terrainTexId >= 0) glDeleteTextures(1, &s_terrainTexId);
+        if (s_itemsTexId   >= 0) glDeleteTextures(1, &s_itemsTexId);
+        if (s_charTexId    >= 0) glDeleteTextures(1, &s_charTexId);
+        s_terrainTexId = s_waterTexId = s_sandTexId = s_itemsTexId = s_charTexId = -1;
+        for (int i = 0; i < 12; i++) {
+            if (s_mobTexId[i] >= 0) {
+                glDeleteTextures(1, &s_mobTexId[i]);
+                s_mobTexId[i] = -1;
+            }
+        }
     }
 
     int uploadTex(const uint8_t* pixels, const uint16_t* pal, int sizeX, int sizeY) {
@@ -473,6 +486,7 @@ namespace {
 }
 
 bool Atlas::init() {
+    freeLoadedTextures();
     memset(s_terrainPx,  0, sizeof(s_terrainPx));
     memset(s_terrainPal, 0, sizeof(s_terrainPal));
     memset(s_itemsPx,    0, sizeof(s_itemsPx));
@@ -573,6 +587,12 @@ bool Atlas::init() {
     }
 
     return okT && okI && s_terrainTexId >= 0 && s_itemsTexId >= 0;
+}
+
+bool Atlas::reload(int skinId) {
+    const bool ok = init();
+    loadPlayerSkin(skinId);
+    return ok;
 }
 
 bool Atlas::loadPlayerSkin(int skinId) {

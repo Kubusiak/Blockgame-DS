@@ -117,6 +117,10 @@ void SkinManager::init() {
     closedir(dir);
 }
 
+void SkinManager::invalidateCache() {
+    s_cachedId = -1;
+}
+
 int SkinManager::count() {
     return BUILTIN_COUNT + s_customCount;
 }
@@ -147,12 +151,15 @@ bool SkinManager::loadSkinBuffers(int skinId, uint8_t* outPx, uint16_t* outPal) 
         skinId = 0;
     }
 
-    // 2. Optional SD override for default slot 0 (<sd>/Blockgame/textures/char.png or MC 26.4 pack player skin)
+    // 2. Optional active Resource Pack override for default slot 0 (char.png or pack player skin)
     if (skinId == 0 && WorldSave::isAvailable()) {
         char charPng[160];
-        WorldSave::buildPath(charPng, sizeof(charPng), "textures/char.png");
-        if (PngLoader::loadToRgb256(charPng, 64, 64, outPx, outPal, true)) {
-            return true;
+        char sheetDir[96];
+        if (PngLoader::getActiveSheetDir(sheetDir, sizeof(sheetDir))) {
+            snprintf(charPng, sizeof(charPng), "%.96s/char.png", sheetDir);
+            if (PngLoader::loadToRgb256(charPng, 64, 64, outPx, outPal, true)) {
+                return true;
+            }
         }
         char packRoot[128];
         if (PngLoader::findResourcePackRoot(packRoot, sizeof(packRoot))) {

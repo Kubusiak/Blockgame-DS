@@ -143,13 +143,16 @@ namespace {
 
         if (!WorldSave::isAvailable()) return;
 
-        // 1. Direct hud_icons.png override
-        char pPng[80];
-        WorldSave::buildPath(pPng, sizeof(pPng), "textures/hud_icons.png");
-        if (PngLoader::loadToRgb256(pPng, 128, 32, s_hudPx, s_hudPal, true)) {
-            for (int i = 0; i < 256; i++) s_hudPal[i] |= BIT(15);
-            s_hudIconsReady = true;
-            return;
+        // 1. Direct hud_icons.png override inside active Resource Pack
+        char sheetDir[96];
+        if (PngLoader::getActiveSheetDir(sheetDir, sizeof(sheetDir))) {
+            char pPng[140];
+            snprintf(pPng, sizeof(pPng), "%.96s/hud_icons.png", sheetDir);
+            if (PngLoader::loadToRgb256(pPng, 128, 32, s_hudPx, s_hudPal, true)) {
+                for (int i = 0; i < 256; i++) s_hudPal[i] |= BIT(15);
+                s_hudIconsReady = true;
+                return;
+            }
         }
 
         // 2. 26.4 individual HUD sprites: gui/sprites/hud/*.png!
@@ -282,6 +285,15 @@ void HudOverlay::init() {
     bgSetPriority(0, 1);
     loadHudIcons();
     clear();
+}
+
+void HudOverlay::reloadIcons() {
+    s_hudIconsReady = false;
+    loadHudIcons();
+    s_lastHealth = -1;
+    s_lastArmor  = -1;
+    s_lastHunger = -1;
+    s_lastAir    = -1;
 }
 
 u16* HudOverlay::buffer() {

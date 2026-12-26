@@ -50,6 +50,7 @@ public:
     bool achievementsDisabled() const { return m_achDisabled; }
     void setAchievementsDisabled(bool d) { m_achDisabled = d; }
     void clearPool();
+    void markAllChunksDirty();
     int  saveAllModified();
 
     // True when player eye is inside an enclosed Overworld cave (0..1 sky light, solid roof overhead)

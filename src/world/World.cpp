@@ -292,6 +292,16 @@ void World::setViewRadius(int radius) {
     }
 }
 
+void World::markAllChunksDirty() {
+    m_allClean = false;
+    if (!m_pool) return;
+    for (int i = 0; i < POOL_SIZE; i++) {
+        if (m_pool[i].generated()) {
+            m_pool[i].markAllSectionsDirty();
+        }
+    }
+}
+
 void World::setWorldTime(uint32_t t) {
     m_worldTime = t % 24000u;
     const int sc = skyLightScale();

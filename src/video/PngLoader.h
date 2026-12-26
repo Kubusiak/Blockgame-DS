@@ -27,9 +27,23 @@ namespace PngLoader {
     bool quantizeRgbaToRgb256(const uint8_t* rgba, int w, int h,
                               uint8_t* outPx, uint16_t* outPal, bool allowTransparent);
 
-    // Scans <sd>/Blockgame/textures/ for an unpacked BlockCraftDS resource pack (1.6..1.21 / 26.4 / Bedrock).
-    // Writes the directory containing block/, item/, entity/, gui/ into outTexRoot and returns true if found.
+    // Resource Pack discovery & runtime selection (/Blockgame/textures/).
+    // Index 0 is ALWAYS "Default" (built-in CC0 textures). Up to 15 custom packs from SD.
+    constexpr int MAX_RESOURCE_PACKS = 16;
+    void        scanResourcePacks();
+    void        loadSavedResourcePack();
+    void        saveActiveResourcePack();
+    int         resourcePackCount();
+    int         activeResourcePackIndex();
+    bool        setActiveResourcePack(int idx);
+    const char* resourcePackName(int idx);
+    const char* resourcePackSubtitle(int idx);
+
+    // Returns the active pack's folder containing block/, item/, entity/, gui/ (false if Default or classic-sheet-only).
     bool findResourcePackRoot(char* outTexRoot, size_t cap);
+
+    // Returns the active pack's directory for single-sheet overrides like terrain.png/items.png/hud_icons.png (false if Default).
+    bool getActiveSheetDir(char* outDir, size_t cap);
 }
 
 #endif
