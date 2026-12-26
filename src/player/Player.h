@@ -55,9 +55,11 @@ public:
     bool onGround   = false;
     bool inWater    = false;
     bool inLava     = false;
+    bool inWeb      = false;
     bool eyeInWater = false;
     bool sneaking   = false;
     bool sprinting  = false;
+    bool blocking   = false;
     bool creative   = false;
     bool flying     = false;
     DeathCause lastDeathCause = DEATH_GENERIC;

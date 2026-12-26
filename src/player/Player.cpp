@@ -31,9 +31,11 @@ void Player::spawn(int gx, int gy, int gz, bool isCreative) {
     onGround = false;
     inWater = false;
     inLava = false;
+    inWeb = false;
     eyeInWater = false;
     sneaking = false;
     sprinting = false;
+    blocking = false;
     creative = isCreative;
     flying = false;
     lastDeathCause = DEATH_GENERIC;
@@ -83,6 +85,10 @@ bool Player::applyDamage(int amount, bool bypassArmor, Inventory* inv, DeathCaus
     if (creative || amount <= 0 || invulnTicks > 0 || health <= 0) return false;
     lastDeathCause = cause;
     int dmg = amount;
+    if (!bypassArmor && blocking) {
+        // Sword Blocking reduces incoming melee/projectile/explosion damage by 50%!
+        dmg = (dmg + 1) / 2;
+    }
     if (!bypassArmor && armor > 0) {
         // Authentic BlockCraftDS armor formula: 4% reduction per armor point (up to 80% at 20 pts)
         const int keepPct = 100 - armor * 4;
@@ -184,6 +190,7 @@ void Player::tick(const World& world, const PlayerInput& in, Inventory* inv) {
     const uint8_t feetBlk  = world.getBlock(ex, fx::floorToInt(y + 512), ez);
     inWater = (waistBlk == BLK_WATER || eyeBlk == BLK_WATER || feetBlk == BLK_WATER);
     inLava  = (waistBlk == BLK_LAVA  || eyeBlk == BLK_LAVA  || feetBlk == BLK_LAVA);
+    inWeb   = (waistBlk == BLK_COBWEB || feetBlk == BLK_COBWEB || eyeBlk == BLK_COBWEB);
     const bool inAnyLiquid = inWater || inLava;
     if (eyeBlk == BLK_WATER) {
         const bool waterAbove = (world.getBlock(ex, ey + 1, ez) == BLK_WATER);
@@ -257,11 +264,13 @@ void Player::tick(const World& world, const PlayerInput& in, Inventory* inv) {
         }
     }
 
-    // Horizontal movement input (20 TPS -> walk ~4.3 blk/s, TU5 sprint ~5.6 blk/s)
+    // Horizontal movement input (20 TPS -> walk ~4.3 blk/s, sprint ~5.6 blk/s, Creative sprint-fly 2300!)
     const int fwd = in.fwd;
     const int strafe = in.strafe;
 
-    fx::fx32 speed = flying ? 1500 : (sneaking ? 440 : (inLava ? 340 : (inWater ? 520 : (sprinting ? 1280 : 920))));
+    fx::fx32 speed = flying ? (sprinting ? 2300 : 1500)
+                            : ((sneaking || blocking) ? 440 : (inLava ? 340 : (inWater ? 520 : (sprinting ? 1280 : 920))));
+    if (inWeb && !flying) speed = speed / 3;
     const fx::fx32 sy = fx::sinBrads(yawBrads);
     const fx::fx32 cy = fx::cosBrads(yawBrads);
 
@@ -276,8 +285,8 @@ void Player::tick(const World& world, const PlayerInput& in, Inventory* inv) {
     vx = moveX;
     vz = moveZ;
 
-    // Reset fall distance safely in water, climbables, or creative flight (MLG water bucket works!)
-    if (flying || inWater || onClimbable) {
+    // Reset fall distance safely in water, cobwebs, climbables, or creative flight (MLG water bucket works!)
+    if (flying || inWater || inWeb || onClimbable) {
         m_falling = false;
         m_fallStartY = y;
     }
@@ -307,7 +316,8 @@ void Player::tick(const World& world, const PlayerInput& in, Inventory* inv) {
         if (in.jumpHeld) vy = inLava ? 480 : 720;   // swim upward
     } else {
         vy -= 328;   // ~0.08 blocks/tick^2 (BlockCraftDS gravity)
-        if (vy < -4800) vy = -4800;
+        if (inWeb && vy < -150) vy = -150;
+        else if (vy < -4800) vy = -4800;
         if ((in.jumpHeld || autoHop) && onGround) {
             vy = 1720;   // ~0.42 blocks/tick (clears 1.25 blocks)
             onGround = false;

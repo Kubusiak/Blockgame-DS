@@ -203,6 +203,13 @@ namespace {
             { (uint8_t)Atlas::T_CLAY,           FX_NONE,       "clay",                   nullptr },
             { (uint8_t)Atlas::T_MELON_SIDE,     FX_NONE,       "melon_side",             nullptr },
             { (uint8_t)Atlas::T_MELON_TOP,      FX_NONE,       "melon_top",              nullptr },
+            { (uint8_t)Atlas::T_COBWEB,         FX_NONE,       "cobweb",                 "web" },
+            { (uint8_t)Atlas::T_SPONGE,         FX_NONE,       "sponge",                 nullptr },
+            { (uint8_t)Atlas::T_MOSSY_BRICKS,   FX_NONE,       "mossy_stone_bricks",     "stonebrick_mossy" },
+            { (uint8_t)Atlas::T_CRACKED_BRICKS, FX_NONE,       "cracked_stone_bricks",   "stonebrick_cracked" },
+            { (uint8_t)Atlas::T_MUSHROOM_RED,   FX_NONE,       "red_mushroom_block",     "mushroom_block_skin_red" },
+            { (uint8_t)Atlas::T_MUSHROOM_BROWN, FX_NONE,       "brown_mushroom_block",   "mushroom_block_skin_brown" },
+            { (uint8_t)Atlas::T_MUSHROOM_STEM,  FX_NONE,       "mushroom_stem",          "mushroom_block_skin_stem" },
             { (uint8_t)Atlas::T_TORCH,          FX_NONE,       "torch",                  "torch_on" },
             { (uint8_t)Atlas::T_DOOR_BLOCK,     FX_NONE,       "oak_door_top",           "door_wood_upper" },
             { (uint8_t)Atlas::T_LADDER,         FX_NONE,       "ladder",                 nullptr },
@@ -352,7 +359,18 @@ namespace {
             { (uint8_t)(Atlas::T_HOE_STONE      & 0xFF), 0, "stone_hoe",         nullptr },
             { (uint8_t)(Atlas::T_HOE_IRON       & 0xFF), 0, "iron_hoe",          nullptr },
             { (uint8_t)(Atlas::T_HOE_DIAMOND    & 0xFF), 0, "diamond_hoe",       nullptr },
-            { (uint8_t)(Atlas::T_MINECART       & 0xFF), 0, "minecart",          "minecart_normal" }
+            { (uint8_t)(Atlas::T_HELM_CHAIN     & 0xFF), 0, "chainmail_helmet",     nullptr },
+            { (uint8_t)(Atlas::T_CHEST_CHAIN    & 0xFF), 0, "chainmail_chestplate", nullptr },
+            { (uint8_t)(Atlas::T_LEGS_CHAIN     & 0xFF), 0, "chainmail_leggings",   nullptr },
+            { (uint8_t)(Atlas::T_BOOTS_CHAIN    & 0xFF), 0, "chainmail_boots",      nullptr },
+            { (uint8_t)(Atlas::T_SHEARS         & 0xFF), 0, "shears",               nullptr },
+            { (uint8_t)(Atlas::T_BEEF_RAW       & 0xFF), 0, "beef",                 "beef_raw" },
+            { (uint8_t)(Atlas::T_STEAK          & 0xFF), 0, "cooked_beef",          "beef_cooked" },
+            { (uint8_t)(Atlas::T_CHICKEN_RAW    & 0xFF), 0, "chicken",              "chicken_raw" },
+            { (uint8_t)(Atlas::T_CHICKEN_COOKED & 0xFF), 0, "cooked_chicken",       "chicken_cooked" },
+            { (uint8_t)(Atlas::T_ROTTEN_FLESH   & 0xFF), 0, "rotten_flesh",         nullptr },
+            { (uint8_t)(Atlas::T_VOID_PEARL     & 0xFF), 0, "ender_pearl",          "void_pearl" },
+            { (uint8_t)(Atlas::T_MINECART       & 0xFF), 0, "minecart",             "minecart_normal" }
         };
 
         uint8_t tile[16 * 16 * 4];
@@ -622,6 +640,7 @@ bool Atlas::isCubeBlock(uint8_t itemId) {
         case BLK_FLOWER_RED:
         case BLK_IRON_BARS:
         case BLK_GLASS_PANE:
+        case BLK_COBWEB:
             return false;
         default:
             return true;

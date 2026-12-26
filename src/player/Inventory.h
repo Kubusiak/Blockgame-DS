@@ -42,6 +42,8 @@ public:
     // Wears all currently equipped armor slots by 1; returns true if any piece broke!
     bool damageEquippedArmor();
     void swapOrMerge(int fromIdx, int toIdx, int splitMode = 0);   // splitMode: 0=all, 1=one(L), 2=half(R)
+    // One-click quick-equip: moves an armor piece directly into its matching armor slot (or unequips back to bag).
+    bool quickEquipArmor(int fromIdx);
     int  armorPoints() const;
 
 private:

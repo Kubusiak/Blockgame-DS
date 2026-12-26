@@ -65,14 +65,17 @@ void BlockEntities::removeAt(int x, int y, int z) {
 
 uint8_t BlockEntities::smeltResult(uint8_t inputId) {
     switch (inputId) {
-        case BLK_IRON_ORE: return ITM_IRON_INGOT;
-        case BLK_GOLD_ORE: return ITM_GOLD_INGOT;
-        case BLK_SAND:     return BLK_GLASS;
-        case BLK_COBBLE:   return BLK_STONE;
-        case BLK_LOG:      return ITM_COAL;
-        case BLK_CLAY:     return BLK_BRICKS;
-        case ITM_PORK_RAW: return ITM_PORK_COOKED;
-        default:           return BLK_AIR;
+        case BLK_IRON_ORE:     return ITM_IRON_INGOT;
+        case BLK_GOLD_ORE:     return ITM_GOLD_INGOT;
+        case BLK_SAND:         return BLK_GLASS;
+        case BLK_COBBLE:       return BLK_STONE;
+        case BLK_STONE_BRICKS: return BLK_CRACKED_BRICKS;
+        case BLK_LOG:          return ITM_COAL;
+        case BLK_CLAY:         return BLK_BRICKS;
+        case ITM_PORK_RAW:     return ITM_PORK_COOKED;
+        case ITM_BEEF_RAW:     return ITM_STEAK;
+        case ITM_CHICKEN_RAW:  return ITM_CHICKEN_COOKED;
+        default:               return BLK_AIR;
     }
 }
 

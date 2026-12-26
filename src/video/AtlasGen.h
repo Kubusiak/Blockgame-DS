@@ -23,6 +23,7 @@ namespace Atlas {
         T_TNT_SIDE       = 0 * 16 + 8,
         T_TNT_TOP        = 0 * 16 + 9,
         T_TNT_BOTTOM     = 0 * 16 + 10,
+        T_COBWEB         = 0 * 16 + 11,
         T_FLOWER_RED     = 0 * 16 + 12,
         T_FLOWER_YELLOW  = 0 * 16 + 13,
 
@@ -45,6 +46,7 @@ namespace Atlas {
         T_FURNACE_FRONT  = 2 * 16 + 12,
         T_FURNACE_SIDE   = 2 * 16 + 13,
 
+        T_SPONGE         = 3 * 16 + 0,
         T_GLASS          = 3 * 16 + 1,
         T_DIAMOND_ORE    = 3 * 16 + 2,
         T_LEAVES         = 3 * 16 + 4,   // grayscale -> tinted foliage green!
@@ -64,8 +66,13 @@ namespace Atlas {
         T_DOOR_BLOCK     = 5 * 16 + 1,
         T_LADDER         = 5 * 16 + 3,
 
+        T_MOSSY_BRICKS   = 6 * 16 + 4,
+        T_CRACKED_BRICKS = 6 * 16 + 5,
         T_NETHERRACK     = 6 * 16 + 7,
         T_GLOWSTONE      = 6 * 16 + 9,
+        T_MUSHROOM_RED   = 7 * 16 + 13,
+        T_MUSHROOM_BROWN = 7 * 16 + 14,
+        T_MUSHROOM_STEM  = 8 * 16 + 13,
 
         T_RAIL           = 8 * 16 + 0,
         T_SANDSTONE_TOP  = 11 * 16 + 0,
@@ -76,12 +83,14 @@ namespace Atlas {
         T_DESTROY_0      = 15 * 16 + 0,   // 10 built-in CC0 block break crack stages (15*16 + 0..9)
 
         // --- items.png (ITEMS_SHEET | (row * 16 + col)) ---
+        T_HELM_CHAIN     = ITEMS_SHEET | (0 * 16 + 1),
         T_HELM_IRON      = ITEMS_SHEET | (0 * 16 + 2),
         T_HELM_DIAMOND   = ITEMS_SHEET | (0 * 16 + 3),
         T_FLINT_STEEL    = ITEMS_SHEET | (0 * 16 + 5),
         T_COAL_ITEM      = ITEMS_SHEET | (0 * 16 + 7),
         T_APPLE          = ITEMS_SHEET | (0 * 16 + 10),
 
+        T_CHEST_CHAIN    = ITEMS_SHEET | (1 * 16 + 1),
         T_CHEST_IRON     = ITEMS_SHEET | (1 * 16 + 2),
         T_CHEST_DIAMOND  = ITEMS_SHEET | (1 * 16 + 3),
         T_BOW            = ITEMS_SHEET | (1 * 16 + 5),
@@ -89,6 +98,7 @@ namespace Atlas {
         T_WHEAT          = ITEMS_SHEET | (1 * 16 + 9),
         T_BONE           = ITEMS_SHEET | (1 * 16 + 12),
 
+        T_LEGS_CHAIN     = ITEMS_SHEET | (2 * 16 + 1),
         T_LEGS_IRON      = ITEMS_SHEET | (2 * 16 + 2),
         T_LEGS_DIAMOND   = ITEMS_SHEET | (2 * 16 + 3),
         T_ARROW          = ITEMS_SHEET | (2 * 16 + 5),
@@ -97,6 +107,7 @@ namespace Atlas {
         T_DOOR           = ITEMS_SHEET | (2 * 16 + 11),
         T_BED            = ITEMS_SHEET | (2 * 16 + 13),
 
+        T_BOOTS_CHAIN    = ITEMS_SHEET | (3 * 16 + 1),
         T_BOOTS_IRON     = ITEMS_SHEET | (3 * 16 + 2),
         T_BOOTS_DIAMOND  = ITEMS_SHEET | (3 * 16 + 3),
         T_STICK          = ITEMS_SHEET | (3 * 16 + 5),
@@ -117,17 +128,24 @@ namespace Atlas {
         T_SHOVEL_DIAMOND = ITEMS_SHEET | (5 * 16 + 3),
         T_PORK_RAW       = ITEMS_SHEET | (5 * 16 + 7),
         T_PORK_COOKED    = ITEMS_SHEET | (5 * 16 + 8),
+        T_ROTTEN_FLESH   = ITEMS_SHEET | (5 * 16 + 11),
         T_MELON_SLICE    = ITEMS_SHEET | (5 * 16 + 12),
+        T_SHEARS         = ITEMS_SHEET | (5 * 16 + 13),
 
         T_PICKAXE_WOOD   = ITEMS_SHEET | (6 * 16 + 0),
         T_PICKAXE_STONE  = ITEMS_SHEET | (6 * 16 + 1),
         T_PICKAXE_IRON   = ITEMS_SHEET | (6 * 16 + 2),
         T_PICKAXE_DIAMOND= ITEMS_SHEET | (6 * 16 + 3),
+        T_BEEF_RAW       = ITEMS_SHEET | (6 * 16 + 9),
+        T_STEAK          = ITEMS_SHEET | (6 * 16 + 10),
+        T_VOID_PEARL     = ITEMS_SHEET | (6 * 16 + 11),
 
         T_AXE_WOOD       = ITEMS_SHEET | (7 * 16 + 0),
         T_AXE_STONE      = ITEMS_SHEET | (7 * 16 + 1),
         T_AXE_IRON       = ITEMS_SHEET | (7 * 16 + 2),
         T_AXE_DIAMOND    = ITEMS_SHEET | (7 * 16 + 3),
+        T_CHICKEN_RAW    = ITEMS_SHEET | (7 * 16 + 9),
+        T_CHICKEN_COOKED = ITEMS_SHEET | (7 * 16 + 10),
 
         T_HOE_WOOD       = ITEMS_SHEET | (8 * 16 + 0),
         T_HOE_STONE      = ITEMS_SHEET | (8 * 16 + 1),

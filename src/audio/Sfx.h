@@ -20,6 +20,7 @@ namespace Sfx {
     void explode();
     void boomerFuse();
     void itemPickup();
+    void eatFood();
     void step(uint8_t blockId);
     void playerHurt();
     void mobHurt(uint8_t mobType);

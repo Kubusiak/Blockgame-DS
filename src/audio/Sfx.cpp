@@ -195,6 +195,11 @@ void Sfx::itemPickup() {
     playClip(C_CLICK, 108, 2800 + (jitter() >> 1));
 }
 
+void Sfx::eatFood() {
+    // Crisp munching crunch SFX when eating food
+    playClip((uint8_t)(C_DIG_GRASS1 + (++s_alt & 1u)), 112, 2200 + jitter());
+}
+
 void Sfx::step(uint8_t blockId) {
     const uint8_t v = (uint8_t)(++s_alt & 1u);
     if (blockId == BLK_SAND || blockId == BLK_SANDSTONE) playClip(C_STEP_SAND1, 68, jitter());

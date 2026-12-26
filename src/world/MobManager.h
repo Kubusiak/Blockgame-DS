@@ -37,6 +37,7 @@ struct Mob {
     uint8_t  aiTimer    = 0;
     uint8_t  attackCd   = 0;
     uint8_t  fuseTimer  = 0;   // Boomer fuse countdown (>0 = hissing, swelling & flashing!)
+    uint8_t  fleeTimer  = 0;   // >0: passive animal panicking & fleeing after being hit!
     uint8_t  tradeId    = 0;   // Random per-Settler profession & trade offer (0..7)
     bool     onGround   = false;
     bool     hostile    = false;

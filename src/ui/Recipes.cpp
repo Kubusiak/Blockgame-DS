@@ -33,6 +33,7 @@ namespace {
         { CG_STRUCTURES, BLK_FENCE,        2, true,  { {ITM_STICK, 6},  {0, 0}, {0, 0} } },
         { CG_STRUCTURES, BLK_FENCE_GATE,   1, true,  { {BLK_PLANKS, 2}, {ITM_STICK, 4}, {0, 0} } },
         { CG_STRUCTURES, BLK_STONE_BRICKS, 4, true,  { {BLK_STONE, 4},  {0, 0}, {0, 0} } },
+        { CG_STRUCTURES, BLK_MOSSY_BRICKS, 1, false, { {BLK_STONE_BRICKS, 1}, {BLK_VINES, 1}, {0, 0} } },
         { CG_STRUCTURES, BLK_GLASS_PANE,   16, true, { {BLK_GLASS, 6},  {0, 0}, {0, 0} } },
         { CG_STRUCTURES, BLK_IRON_BARS,    16, true, { {ITM_IRON_INGOT, 6}, {0, 0}, {0, 0} } },
         { CG_STRUCTURES, BLK_BOOKSHELF,    1, true,  { {BLK_PLANKS, 6}, {BLK_LOG, 3}, {0, 0} } },
@@ -54,6 +55,7 @@ namespace {
         { CG_TOOLS, ITM_STONE_SWORD,     1, true,  { {BLK_COBBLE, 2}, {ITM_STICK, 1}, {0, 0} } },
         { CG_TOOLS, ITM_IRON_SWORD,      1, true,  { {ITM_IRON_INGOT, 2}, {ITM_STICK, 1}, {0, 0} } },
         { CG_TOOLS, ITM_DIAMOND_SWORD,   1, true,  { {ITM_DIAMOND, 2},    {ITM_STICK, 1}, {0, 0} } },
+        { CG_TOOLS, ITM_SHEARS,          1, false, { {ITM_IRON_INGOT, 2}, {0, 0}, {0, 0} } },
 
         // 3. Food (plus Hoes)
         { CG_FOOD,  ITM_BREAD,           1, true,  { {ITM_WHEAT, 3}, {0, 0}, {0, 0} } },
@@ -64,7 +66,11 @@ namespace {
         { CG_FOOD,  ITM_IRON_HOE,        1, true,  { {ITM_IRON_INGOT, 2}, {ITM_STICK, 2}, {0, 0} } },
         { CG_FOOD,  ITM_DIAMOND_HOE,     1, true,  { {ITM_DIAMOND, 2},    {ITM_STICK, 2}, {0, 0} } },
 
-        // 4. Armour (Iron & Diamond sets + Bow/Arrows)
+        // 4. Armour (Chain, Iron & Diamond sets + Bow/Arrows)
+        { CG_ARMOUR, ITM_HELM_CHAIN,     1, true,  { {BLK_IRON_BARS, 5}, {0, 0}, {0, 0} } },
+        { CG_ARMOUR, ITM_CHEST_CHAIN,    1, true,  { {BLK_IRON_BARS, 8}, {0, 0}, {0, 0} } },
+        { CG_ARMOUR, ITM_LEGS_CHAIN,     1, true,  { {BLK_IRON_BARS, 7}, {0, 0}, {0, 0} } },
+        { CG_ARMOUR, ITM_BOOTS_CHAIN,    1, true,  { {BLK_IRON_BARS, 4}, {0, 0}, {0, 0} } },
         { CG_ARMOUR, ITM_HELM_IRON,      1, true,  { {ITM_IRON_INGOT, 5}, {0, 0}, {0, 0} } },
         { CG_ARMOUR, ITM_CHEST_IRON,     1, true,  { {ITM_IRON_INGOT, 8}, {0, 0}, {0, 0} } },
         { CG_ARMOUR, ITM_LEGS_IRON,      1, true,  { {ITM_IRON_INGOT, 7}, {0, 0}, {0, 0} } },

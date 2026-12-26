@@ -57,6 +57,13 @@ enum ItemId : uint8_t {
     BLK_TALL_GRASS,
     BLK_FLOWER_YELLOW,
     BLK_FLOWER_RED,
+    BLK_MOSSY_BRICKS,
+    BLK_CRACKED_BRICKS,
+    BLK_COBWEB,
+    BLK_SPONGE,
+    BLK_MUSHROOM_RED,
+    BLK_MUSHROOM_BROWN,
+    BLK_MUSHROOM_STEM,
 
     // --- Non-placeable Items (128..255) ---
     ITM_STICK = 128,
@@ -108,7 +115,18 @@ enum ItemId : uint8_t {
     ITM_LEGS_DIAMOND,
     ITM_BOOTS_DIAMOND,
     ITM_WHEAT,
-    ITM_BONE
+    ITM_BONE,
+    ITM_SHEARS,
+    ITM_BEEF_RAW,
+    ITM_STEAK,
+    ITM_CHICKEN_RAW,
+    ITM_CHICKEN_COOKED,
+    ITM_ROTTEN_FLESH,
+    ITM_VOID_PEARL,
+    ITM_HELM_CHAIN,
+    ITM_CHEST_CHAIN,
+    ITM_LEGS_CHAIN,
+    ITM_BOOTS_CHAIN
 };
 
 enum ToolKind : uint8_t {
@@ -117,7 +135,8 @@ enum ToolKind : uint8_t {
     TOOL_SHOVEL,
     TOOL_AXE,
     TOOL_SWORD,
-    TOOL_HOE
+    TOOL_HOE,
+    TOOL_SHEARS
 };
 
 enum BlockFlags : uint8_t {
@@ -161,6 +180,9 @@ namespace Blocks {
     bool     canHarvest(uint8_t blockId, uint8_t heldItemId);
     // Returns ticks (at 20 TPS) required to break blockId with heldItemId (min 1 tick; 0 for instant blocks).
     uint16_t breakTicks(uint8_t blockId, uint8_t heldItemId, bool inWater, bool onGround);
+    // Food nutrition table (0 = not edible)
+    int      foodHunger(uint8_t itemId);
+    int      foodSat(uint8_t itemId);
 }
 
 #endif

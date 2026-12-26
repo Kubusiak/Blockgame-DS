@@ -304,8 +304,9 @@ void Renderer3D::drawBlockBreakCracks(int bx, int by, int bz, int stage0_9) {
     glPopMatrix(1);
 }
 
-void Renderer3D::drawFirstPersonHeld(uint8_t itemId, int swingTimer, int equipTimer, int walkBobPhase, int lightLevel15, int bowCharge) {
-    // Authentic BlockCraftDS first-person hand / 3D block / tool / charging bow renderer in camera space
+void Renderer3D::drawFirstPersonHeld(uint8_t itemId, int swingTimer, int equipTimer, int walkBobPhase,
+                                     int lightLevel15, int bowCharge, bool swordBlock, int eatTimer) {
+    // Authentic BlockCraftDS first-person hand / 3D block / tool / charging bow / sword block / eating renderer
     glMatrixMode(GL_MODELVIEW);
     glPushMatrix();
     glLoadIdentity();
@@ -317,9 +318,18 @@ void Renderer3D::drawFirstPersonHeld(uint8_t itemId, int swingTimer, int equipTi
     // Smooth equip raise when switching hotbar slots (equipTimer counts down 8 -> 0)
     const int equipDropY = -(equipTimer * 165);
 
-    // TU5 Bow charge pull-back + subtle tremble at full draw
+    // Bow charge pull-back + subtle tremble at full draw
     const int bowPullZ = (itemId == ITM_BOW && bowCharge > 0) ? (bowCharge * 22) : 0;
     const int bowJitter = (itemId == ITM_BOW && bowCharge >= 16) ? (((bowCharge & 1) ? 28 : -28)) : 0;
+
+    // Sword blocking pose (defensive raised tilt across right-center) & Food eating bob
+    const int blkOffX = swordBlock ? -340 : 0;
+    const int blkOffY = swordBlock ?  240 : 0;
+    const int blkOffZ = swordBlock ?  120 : 0;
+    const int blkRotY = swordBlock ? fx::degToBrads(48) : 0;
+    const int blkRotZ = swordBlock ? fx::degToBrads(38) : 0;
+    const int eatOffX = (eatTimer > 0) ? -320 : 0;
+    const int eatOffY = (eatTimer > 0) ? (220 + ((eatTimer & 2) ? 140 : -90)) : 0;
 
     // Authentic BlockCraftDS swing curve: fast punch forward/left + wrist roll, smooth recovery
     // Approximation of sin(sqrt(p)*PI) & sin(p*p*PI) using integer LUT for swingTimer 10..1
@@ -369,7 +379,7 @@ void Renderer3D::drawFirstPersonHeld(uint8_t itemId, int swingTimer, int equipTi
         armQuad(48, 32, 52, 20, 24,   w, -h,  d,   w, -h, -d,   w,  h, -d,   w,  h,  d);  // Right side (+X)
         armQuad(52, 32, 56, 20, 22,   w, -h, -d,  -w, -h, -d,  -w,  h, -d,   w,  h, -d);  // Back (-Z)
     } else if (Blocks::isPlaceable(itemId) && itemId != BLK_TORCH && itemId != BLK_RAIL &&
-               itemId != BLK_LADDER && itemId != BLK_DOOR && itemId != BLK_BED &&
+               itemId != BLK_LADDER && itemId != BLK_DOOR && itemId != BLK_BED && itemId != BLK_COBWEB &&
                itemId != BLK_TALL_GRASS && itemId != BLK_FLOWER_YELLOW && itemId != BLK_FLOWER_RED) {
         // Textured 3D mini-block using original terrain.png at classic BlockCraftDS 45-degree angle!
         glBindTexture(0, Atlas::textureId());
@@ -402,10 +412,12 @@ void Renderer3D::drawFirstPersonHeld(uint8_t itemId, int swingTimer, int equipTi
         // Textured built-in CC0 tool / item / torch / charging bow from items.png or terrain.png
         const uint16_t tile = Blocks::info(itemId).tileSide;
         glBindTexture(0, Atlas::isItemsTile(tile) ? Atlas::itemsTextureId() : Atlas::textureId());
-        glTranslate3f32(1380 + bobX + swingOffX + bowJitter, -1120 + bobY + equipDropY + swingOffY + (bowPullZ >> 2), -1840 + swingOffZ + bowPullZ);
-        glRotateYi((s16)(fx::degToBrads(-28) + swingRotY));
+        glTranslate3f32(1380 + bobX + swingOffX + bowJitter + blkOffX + eatOffX,
+                        -1120 + bobY + equipDropY + swingOffY + (bowPullZ >> 2) + blkOffY + eatOffY,
+                        -1840 + swingOffZ + bowPullZ + blkOffZ);
+        glRotateYi((s16)(fx::degToBrads(-28) + swingRotY + blkRotY));
         glRotateXi((s16)(fx::degToBrads(-12) + swingRotX));
-        glRotateZi((s16)(fx::degToBrads(10) + swingRotZ));
+        glRotateZi((s16)(fx::degToBrads(10) + swingRotZ + blkRotZ));
 
         const int idx = (int)(tile & 0xFFu);
         const int u0 = (idx & 15) * 16, v0 = (idx >> 4) * 16;

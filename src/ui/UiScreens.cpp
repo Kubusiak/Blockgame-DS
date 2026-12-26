@@ -103,6 +103,7 @@ namespace {
     int  s_craftSelRecipe = -1;
     int  s_creativeCat = 0;
     int  s_pauseSel = 0;
+    bool s_confirmNoSaveExit = false;
     int  s_deathSel = 0;
     bool s_deathKeepInv = false;
     int  s_lastTooltipId = -1;
@@ -990,7 +991,7 @@ namespace {
             snprintf(b0, sizeof(b0), "Mode: %s", cfg.creative ? "Creative" : "Survival");
             snprintf(b1, sizeof(b1), "Size: %s", worldSizeLabel(cfg.worldSize));
             snprintf(b2, sizeof(b2), "Type: %s", cfg.worldType == WT_SUPERFLAT ? "Superflat" : "Default");
-            snprintf(b3, sizeof(b3), "Render: %s", renderDistLabel(cfg.viewRadius));
+            snprintf(b3, sizeof(b3), "Bonus Chest: %s", cfg.bonusChest ? "ON" : "OFF");
 
             LceStyle::drawButton(s_subBack, 24, 30,  208, 22, b0, s_titleSel == 0 ? LceStyle::BTN_FOCUSED : LceStyle::BTN_NORMAL);
             LceStyle::drawButton(s_subBack, 24, 56,  208, 22, b1, s_titleSel == 1 ? LceStyle::BTN_FOCUSED : LceStyle::BTN_NORMAL);
@@ -1192,15 +1193,17 @@ namespace {
         s_invDirty = false;
     }
 
-    // --- Creative Mode 4-Category LCE TU5 Catalog ---
+    // --- Creative Mode 5-Category Catalog (up to 27 items per tab) ---
     const uint8_t CREA_BLOCKS[] = {
-        BLK_GRASS, BLK_DIRT, BLK_STONE, BLK_COBBLE, BLK_STONE_BRICKS, BLK_PLANKS, BLK_LOG, BLK_LEAVES, BLK_SAND,
-        BLK_SANDSTONE, BLK_BRICKS, BLK_GLASS, BLK_SNOW, BLK_CLAY, BLK_OBSIDIAN, BLK_NETHERRACK, BLK_GLOWSTONE, BLK_WOOL,
-        BLK_COAL_ORE, BLK_IRON_ORE, BLK_GOLD_ORE, BLK_DIAMOND_ORE, BLK_WATER, BLK_LAVA, BLK_TNT, BLK_MELON, BLK_BEDROCK, 0
+        BLK_GRASS, BLK_DIRT, BLK_STONE, BLK_COBBLE, BLK_STONE_BRICKS, BLK_MOSSY_BRICKS, BLK_CRACKED_BRICKS,
+        BLK_PLANKS, BLK_LOG, BLK_LEAVES, BLK_SAND, BLK_SANDSTONE, BLK_BRICKS, BLK_GLASS, BLK_SNOW, BLK_CLAY,
+        BLK_OBSIDIAN, BLK_NETHERRACK, BLK_GLOWSTONE, BLK_WOOL, BLK_COAL_ORE, BLK_IRON_ORE, BLK_GOLD_ORE,
+        BLK_DIAMOND_ORE, BLK_SPONGE, BLK_MELON, BLK_BEDROCK, 0
     };
     const uint8_t CREA_DECOR[] = {
         BLK_CRAFTING_TABLE, BLK_FURNACE, BLK_CHEST, BLK_TORCH, BLK_BOOKSHELF, BLK_LADDER, BLK_VINES,
-        BLK_FENCE, BLK_FENCE_GATE, BLK_GLASS_PANE, BLK_IRON_BARS, BLK_DOOR, BLK_BED, BLK_RAIL,
+        BLK_COBWEB, BLK_FENCE, BLK_FENCE_GATE, BLK_GLASS_PANE, BLK_IRON_BARS, BLK_DOOR, BLK_BED, BLK_RAIL,
+        BLK_WATER, BLK_LAVA, BLK_TNT, BLK_MUSHROOM_RED, BLK_MUSHROOM_BROWN, BLK_MUSHROOM_STEM,
         BLK_TALL_GRASS, BLK_FLOWER_YELLOW, BLK_FLOWER_RED, 0
     };
     const uint8_t CREA_TOOLS[] = {
@@ -1208,38 +1211,55 @@ namespace {
         ITM_WOOD_AXE, ITM_STONE_AXE, ITM_IRON_AXE, ITM_DIAMOND_AXE,
         ITM_WOOD_SHOVEL, ITM_STONE_SHOVEL, ITM_IRON_SHOVEL, ITM_DIAMOND_SHOVEL,
         ITM_WOOD_SWORD, ITM_STONE_SWORD, ITM_IRON_SWORD, ITM_DIAMOND_SWORD,
-        ITM_WOOD_HOE, ITM_IRON_HOE, ITM_BOW, ITM_ARROW, ITM_FLINT_STEEL,
+        ITM_WOOD_HOE, ITM_IRON_HOE, ITM_SHEARS, ITM_BOW, ITM_ARROW, ITM_FLINT_STEEL, 0
+    };
+    const uint8_t CREA_ARMOR[] = {
+        ITM_HELM_CHAIN, ITM_CHEST_CHAIN, ITM_LEGS_CHAIN, ITM_BOOTS_CHAIN,
         ITM_HELM_IRON, ITM_CHEST_IRON, ITM_LEGS_IRON, ITM_BOOTS_IRON,
-        ITM_HELM_DIAMOND, ITM_CHEST_DIAMOND, 0
+        ITM_HELM_DIAMOND, ITM_CHEST_DIAMOND, ITM_LEGS_DIAMOND, ITM_BOOTS_DIAMOND, 0
     };
     const uint8_t CREA_MISC[] = {
-        ITM_STICK, ITM_COAL, ITM_IRON_INGOT, ITM_GOLD_INGOT, ITM_DIAMOND, ITM_REDSTONE,
+        ITM_STICK, ITM_COAL, ITM_IRON_INGOT, ITM_GOLD_INGOT, ITM_DIAMOND, ITM_REDSTONE, ITM_VOID_PEARL,
         ITM_BUCKET, ITM_WATER_BUCKET, ITM_LAVA_BUCKET, ITM_MINECART,
-        ITM_WHEAT, ITM_BREAD, ITM_APPLE, ITM_MELON_SLICE, ITM_PORK_RAW, ITM_PORK_COOKED, ITM_BONE,
-        ITM_LEGS_DIAMOND, ITM_BOOTS_DIAMOND, 0
+        ITM_WHEAT, ITM_BREAD, ITM_APPLE, ITM_MELON_SLICE, ITM_PORK_RAW, ITM_PORK_COOKED,
+        ITM_BEEF_RAW, ITM_STEAK, ITM_CHICKEN_RAW, ITM_CHICKEN_COOKED, ITM_ROTTEN_FLESH, ITM_BONE, 0
     };
 
     const uint8_t* creativeCatalog(int cat, int& outCount) {
-        const uint8_t* arr = (cat == 0) ? CREA_BLOCKS : (cat == 1 ? CREA_DECOR : (cat == 2 ? CREA_TOOLS : CREA_MISC));
+        const uint8_t* arr = CREA_BLOCKS;
+        if (cat == 1)      arr = CREA_DECOR;
+        else if (cat == 2) arr = CREA_TOOLS;
+        else if (cat == 3) arr = CREA_ARMOR;
+        else if (cat == 4) arr = CREA_MISC;
         int n = 0;
         while (arr[n] != 0) n++;
         outCount = n;
         return arr;
     }
 
-    // --- TAB 1: Unified LCE Inventory (or Creative Catalog in Creative Mode) ---
+    void formatItemLabel(char* out, size_t outSize, uint8_t id) {
+        if (id == BLK_AIR) { out[0] = '\0'; return; }
+        const int fh = Blocks::foodHunger(id);
+        if (fh > 0) {
+            snprintf(out, outSize, "%s (+%d Food)", Blocks::info(id).name, fh);
+        } else {
+            snprintf(out, outSize, "%s", Blocks::info(id).name);
+        }
+    }
+
+    // --- TAB 1: Unified Inventory (or Creative Catalog in Creative Mode) ---
     void drawInvTab(const Player& player, const Inventory& inv, int selectedSlot) {
         LceStyle::drawTopNavTabs(s_subBack, TAB_INV);
 
         if (player.creative) {
-            static const char* const CAT_NAMES[4] = { "Blocks", "Decor", "Tools", "Items" };
-            for (int c = 0; c < 4; c++) {
+            static const char* const CAT_NAMES[5] = { "Blocks", "Decor", "Tools", "Armor", "Items" };
+            for (int c = 0; c < 5; c++) {
                 const bool act = (c == s_creativeCat);
-                LceStyle::drawRaisedBox(s_subBack, 4 + c * 62, 26, 60, 18,
+                LceStyle::drawRaisedBox(s_subBack, 3 + c * 50, 26, 48, 18,
                                         act ? 0x5A6A98 : 0x3D414C,
                                         act ? 0xFFF6A8 : 0x626776,
                                         act ? 0x2E3858 : 0x20222A);
-                Font::drawCentered(s_subBack, CAT_NAMES[c], 34 + c * 62, 31, act ? 0xFFFF88 : 0xE0E4EC);
+                Font::drawCentered(s_subBack, CAT_NAMES[c], 27 + c * 50, 31, act ? 0xFFFF88 : 0xE0E4EC);
             }
 
             int cnt = 0;
@@ -1254,7 +1274,14 @@ namespace {
                 }
             }
 
-            Font::draw(s_subBack, "Tap item -> Hotbar", 6, 138, 0xC8D2E0);
+            char tip[32];
+            const ItemStack& heldSt = inv.slot(selectedSlot);
+            if (!heldSt.empty()) {
+                formatItemLabel(tip, sizeof(tip), heldSt.id);
+                Font::draw(s_subBack, tip, 6, 138, 0xFFFF88);
+            } else {
+                Font::draw(s_subBack, "Tap item -> Hotbar", 6, 138, 0xC8D2E0);
+            }
             LceStyle::drawButton(s_subBack, 184, 134, 68, 20, "Clear Bar", LceStyle::BTN_DANGER);
             drawAnchoredHotbar(s_subBack, inv, true, selectedSlot);
             presentSub(false);
@@ -1288,9 +1315,16 @@ namespace {
         LceStyle::drawButton(s_subBack, 120, 119, 56, 24, "Drop", hasSel ? LceStyle::BTN_DANGER : LceStyle::BTN_DISABLED);
         LceStyle::drawRecessedBox(s_subBack, 180, 119, 72, 24, 0x262930, 0x141518, 0x585C66);
         Font::drawCentered(s_subBack, "L:1 R:1/2", 216, 122, 0xD0D6E0);
-        Font::drawCentered(s_subBack, "B:Close",   216, 132, 0x98A0AE);
+        Font::drawCentered(s_subBack, "X:Equip",   216, 132, 0xA8E0A8);
 
-        Font::draw(s_subBack, "Hotbar", 6, 149, 0xC0C6D2);
+        const uint8_t infoId = hasSel ? inv.slot(s_invSelected).id : inv.slot(selectedSlot).id;
+        if (infoId != BLK_AIR) {
+            char infoBuf[40];
+            formatItemLabel(infoBuf, sizeof(infoBuf), infoId);
+            Font::draw(s_subBack, infoBuf, 6, 149, hasSel ? 0xFFFF88 : 0xD0D8E4);
+        } else {
+            Font::draw(s_subBack, "Hotbar", 6, 149, 0xC0C6D2);
+        }
         drawAnchoredHotbar(s_subBack, inv, true, selectedSlot);
 
         // Highlight swap-selected slot in bright cyan-white
@@ -1418,7 +1452,9 @@ namespace {
         LceStyle::drawButton(s_subBack, 28,  86,  200, 24, "Options",     s_pauseSel == 2 ? LceStyle::BTN_FOCUSED : LceStyle::BTN_NORMAL);
         LceStyle::drawButton(s_subBack, 28,  114, 96,  24, "Debug",       s_pauseSel == 3 ? LceStyle::BTN_FOCUSED : LceStyle::BTN_NORMAL);
         LceStyle::drawButton(s_subBack, 132, 114, 96,  24, "Achieve.",    LceStyle::BTN_NORMAL);
-        LceStyle::drawButton(s_subBack, 28,  146, 200, 26, "Save & Exit", s_pauseSel == 4 ? LceStyle::BTN_FOCUSED : LceStyle::BTN_DANGER);
+        LceStyle::drawButton(s_subBack, 28,  146, 116, 26, "Save & Exit", s_pauseSel == 4 ? LceStyle::BTN_FOCUSED : LceStyle::BTN_GREEN);
+        LceStyle::drawButton(s_subBack, 150, 146, 78,  26, s_confirmNoSaveExit ? "Sure?" : "Exit",
+                             s_pauseSel == 5 ? LceStyle::BTN_FOCUSED : LceStyle::BTN_DANGER);
 
         presentSub(false);
         s_invDirty = false;
@@ -1455,7 +1491,7 @@ namespace {
         LceStyle::drawTopNavTabs(s_subBack, TAB_INV);
         LceStyle::drawRaisedBox(s_subBack, 2, 26, 252, 128, 0x363A44, 0x6A7080, 0x1E2028);
         Font::draw(s_subBack, "CHEST", 8, 32, 0xFFFF55);
-        Font::draw(s_subBack, "Tap slot to move   B:Close", 92, 32, 0xC8CED8);
+        Font::draw(s_subBack, "X:TakeAll   B:Close", 122, 32, 0xC8CED8);
 
         if (s_activeChest) {
             for (int i = 0; i < ChestEntity::SLOTS; i++) {
@@ -1476,7 +1512,7 @@ namespace {
         LceStyle::drawTopNavTabs(s_subBack, TAB_CRAFT);
         LceStyle::drawRaisedBox(s_subBack, 2, 26, 252, 128, 0x363A44, 0x6A7080, 0x1E2028);
         Font::draw(s_subBack, "FURNACE", 8, 32, 0xFFFF55);
-        Font::draw(s_subBack, "Tap hotbar to load  B:Close", 84, 32, 0xC8CED8);
+        Font::draw(s_subBack, "X:QuickMove  B:Close", 118, 32, 0xC8CED8);
 
         if (s_activeFurnace) {
             // Input slot (x=60, y=50)
@@ -1885,7 +1921,7 @@ TitleAction UiScreens::updateTitle(GameSettings& cfg, u32 keysDown, bool touchDo
                 else if (ty >= 110 && ty <= 134) activated = 3;
                 else if (ty >= 138 && ty <= 162) activated = 4;
             } else if (tx >= 8 && tx <= 82 && ty >= 26 && ty <= 170) {
-                activated = 2;   // tapping Steve on left opens Skins!
+                activated = 2;   // tapping character on left opens Skins!
             }
         } else if (s_titlePage == TP_CREATE) {
             if (tx >= 24 && tx <= 232) {
@@ -1911,7 +1947,7 @@ TitleAction UiScreens::updateTitle(GameSettings& cfg, u32 keysDown, bool touchDo
             if (activated == 0) cfg.creative = !cfg.creative;
             else if (activated == 1) cfg.worldSize = (WorldSize)(((int)cfg.worldSize + 1) % 3);
             else if (activated == 2) cfg.worldType = (cfg.worldType == WT_DEFAULT) ? WT_SUPERFLAT : WT_DEFAULT;
-            else if (activated == 3) { cfg.viewRadius = (cfg.viewRadius % 4) + 1; SkinManager::saveSettings(cfg); }
+            else if (activated == 3) cfg.bonusChest = !cfg.bonusChest;
             else if (activated == 4) {
                 cfg.seed = Profiler::nowTicks() ^ ((uint32_t)time(nullptr) * 2654435761u) ^ 0xA5A55A5Au;
                 return TA_CREATE_WORLD;
@@ -1980,6 +2016,7 @@ void UiScreens::resetGameplayUi() {
     s_craftGroup = CG_STRUCTURES;
     s_craftSelRecipe = -1;
     s_pauseSel = 0;
+    s_confirmNoSaveExit = false;
     s_lastMapCX = 0x7FFF;
     s_lastTooltipId = -1;
 }
@@ -2005,6 +2042,7 @@ void UiScreens::setTab(BottomTab tab, const World& world, const Player& player, 
     s_usingTable = craftingTable;
     s_invSelected = -1;
     s_pauseSel = 0;
+    s_confirmNoSaveExit = false;
     if (tab == TAB_MAP)           drawMapTab(world, player, inv, selectedSlot, cfg);
     else if (tab == TAB_INV)      { Achievements::unlock(ACH_TAKING_INVENTORY); drawInvTab(player, inv, selectedSlot); }
     else if (tab == TAB_CRAFT)    drawCraftTab(inv);
@@ -2130,12 +2168,12 @@ GameplayUiAction UiScreens::updateGameplayUi(const World& world, Player& player,
         }
         if (player.creative) {
             bool redraw = false;
-            if (keysDown & KEY_L) { Sfx::uiClick(); s_creativeCat = (s_creativeCat + 3) % 4; redraw = true; }
-            if (keysDown & KEY_R) { Sfx::uiClick(); s_creativeCat = (s_creativeCat + 1) % 4; redraw = true; }
+            if (keysDown & KEY_L) { Sfx::uiClick(); s_creativeCat = (s_creativeCat + 4) % 5; redraw = true; }
+            if (keysDown & KEY_R) { Sfx::uiClick(); s_creativeCat = (s_creativeCat + 1) % 5; redraw = true; }
             if (touchDown) {
-                if (ty >= 26 && ty <= 44 && tx >= 4 && tx < 252) {
-                    const int c = (tx - 4) / 62;
-                    if (c >= 0 && c < 4 && c != s_creativeCat) { Sfx::uiClick(); s_creativeCat = c; redraw = true; }
+                if (ty >= 26 && ty <= 44 && tx >= 3 && tx < 253) {
+                    const int c = (tx - 3) / 50;
+                    if (c >= 0 && c < 5 && c != s_creativeCat) { Sfx::uiClick(); s_creativeCat = c; redraw = true; }
                 } else if (ty >= 48 && ty < 132 && tx >= 4) {
                     const int r = (ty - 48) / 28;
                     const int c = (tx - 4) / 28;
@@ -2160,6 +2198,16 @@ GameplayUiAction UiScreens::updateGameplayUi(const World& world, Player& player,
             if (redraw) drawInvTab(player, inv, selectedSlot);
             return GA_NONE;
         }
+        if (keysDown & KEY_X) {
+            const int src = (s_invSelected >= 0) ? s_invSelected : selectedSlot;
+            if (inv.quickEquipArmor(src)) {
+                Sfx::uiClick();
+                if (src == s_invSelected) s_invSelected = -1;
+                player.armor = inv.armorPoints();
+                drawInvTab(player, inv, selectedSlot);
+            }
+            return GA_NONE;
+        }
         if (touchDown) {
             if (tx >= 120 && tx <= 176 && ty >= 119 && ty <= 143 && s_invSelected >= 0) {
                 if (!inv.slot(s_invSelected).empty()) {
@@ -2179,6 +2227,11 @@ GameplayUiAction UiScreens::updateGameplayUi(const World& world, Player& player,
                 Sfx::uiClick();
                 if (s_invSelected < 0) {
                     if (!inv.slot(tapped).empty()) s_invSelected = tapped;
+                } else if (tapped == s_invSelected) {
+                    // Double-tapping an armor piece quick-equips it!
+                    inv.quickEquipArmor(tapped);
+                    s_invSelected = -1;
+                    player.armor = inv.armorPoints();
                 } else {
                     const u32 held = keysHeld();
                     const int split = (held & KEY_L) ? 1 : ((held & KEY_R) ? 2 : 0);
@@ -2254,8 +2307,19 @@ GameplayUiAction UiScreens::updateGameplayUi(const World& world, Player& player,
             setTab(TAB_MAP, world, player, inv, selectedSlot, cfg, false);
             return GA_NONE;
         }
+        bool redraw = false;
+        if ((keysDown & KEY_X) && s_activeChest) {
+            // Quick-move: take all chest items into inventory
+            for (int i = 0; i < ChestEntity::SLOTS; i++) {
+                ItemStack& cs = s_activeChest->items[i];
+                if (!cs.empty() && inv.addItem(cs.id, cs.count, cs.meta)) {
+                    cs.clear();
+                    redraw = true;
+                }
+            }
+            if (redraw) Sfx::uiClick();
+        }
         if (touchDown && s_activeChest) {
-            bool redraw = false;
             // Tap chest slot (18 slots: 2 rows x 9 at y=48, 80)
             if (ty >= 46 && ty <= 106 && tx >= 4) {
                 const int r = (ty >= 78) ? 1 : 0;
@@ -2284,8 +2348,8 @@ GameplayUiAction UiScreens::updateGameplayUi(const World& world, Player& player,
                     }
                 }
             }
-            if (redraw) drawChestTab(inv, selectedSlot);
         }
+        if (redraw) drawChestTab(inv, selectedSlot);
         return GA_NONE;
     }
 
@@ -2295,6 +2359,37 @@ GameplayUiAction UiScreens::updateGameplayUi(const World& world, Player& player,
             return GA_NONE;
         }
         bool redraw = s_invDirty;
+        if ((keysDown & KEY_X) && s_activeFurnace) {
+            // Quick-move: take Output first, otherwise auto-load first smeltable or fuel from Hotbar
+            if (!s_activeFurnace->output.empty()) {
+                const uint8_t outId = s_activeFurnace->output.id;
+                if (inv.addItem(outId, s_activeFurnace->output.count)) {
+                    s_activeFurnace->output.clear(); Sfx::craftDone(); redraw = true;
+                    if (outId == ITM_IRON_INGOT)  Achievements::unlock(ACH_ACQUIRE_HARDWARE);
+                    if (outId == ITM_PORK_COOKED) Achievements::unlock(ACH_PORK_CHOP);
+                }
+            } else {
+                for (int c = 0; c < Inventory::HOTBAR_SIZE; c++) {
+                    ItemStack& hs = inv.slot(c);
+                    if (hs.empty()) continue;
+                    if (BlockEntities::smeltResult(hs.id) != BLK_AIR) {
+                        if (s_activeFurnace->input.empty()) {
+                            s_activeFurnace->input = hs; hs.clear(); Sfx::uiClick(); redraw = true; break;
+                        } else if (s_activeFurnace->input.id == hs.id && s_activeFurnace->input.count + hs.count <= 64) {
+                            s_activeFurnace->input.count = (uint8_t)(s_activeFurnace->input.count + hs.count);
+                            hs.clear(); Sfx::uiClick(); redraw = true; break;
+                        }
+                    } else if (BlockEntities::fuelTicks(hs.id) > 0) {
+                        if (s_activeFurnace->fuel.empty()) {
+                            s_activeFurnace->fuel = hs; hs.clear(); Sfx::uiClick(); redraw = true; break;
+                        } else if (s_activeFurnace->fuel.id == hs.id && s_activeFurnace->fuel.count + hs.count <= 64) {
+                            s_activeFurnace->fuel.count = (uint8_t)(s_activeFurnace->fuel.count + hs.count);
+                            hs.clear(); Sfx::uiClick(); redraw = true; break;
+                        }
+                    }
+                }
+            }
+        }
         if (touchDown && s_activeFurnace) {
             // Tap Input (59..85, 49..75) -> withdraw
             if (tx >= 59 && tx <= 85 && ty >= 49 && ty <= 75 && !s_activeFurnace->input.empty()) {
@@ -2420,22 +2515,33 @@ GameplayUiAction UiScreens::updateGameplayUi(const World& world, Player& player,
         return GA_NONE;
     }
     bool redraw = false;
-    if (keysDown & KEY_UP)   { s_pauseSel = (s_pauseSel + 4) % 5; s_saveBanner[0] = '\0'; redraw = true; }
-    if (keysDown & KEY_DOWN) { s_pauseSel = (s_pauseSel + 1) % 5; s_saveBanner[0] = '\0'; redraw = true; }
-    int act = (keysDown & KEY_A) ? s_pauseSel : -1;
+    if (keysDown & KEY_UP)   { s_pauseSel = (s_pauseSel + 5) % 6; s_saveBanner[0] = '\0'; s_confirmNoSaveExit = false; redraw = true; }
+    if (keysDown & KEY_DOWN) { s_pauseSel = (s_pauseSel + 1) % 6; s_saveBanner[0] = '\0'; s_confirmNoSaveExit = false; redraw = true; }
+    int act = (keysDown & KEY_A) ? (s_pauseSel == 5 ? 6 : s_pauseSel) : -1;
     if (touchDown && tx >= 28 && tx <= 228) {
         if (ty >= 30 && ty <= 54)        act = 0;
         else if (ty >= 58 && ty <= 82)   act = 1;
         else if (ty >= 86 && ty <= 110)  act = 2;
         else if (ty >= 114 && ty <= 138) act = (tx < 128) ? 3 : 5;
-        else if (ty >= 146 && ty <= 172) act = 4;
+        else if (ty >= 146 && ty <= 172) act = (tx < 147) ? 4 : 6;
     }
-    if (act == 0) { s_saveBanner[0] = '\0'; setTab(TAB_MAP, world, player, inv, selectedSlot, cfg, false); return GA_NONE; }
-    if (act == 1) { s_pauseSel = 1; return GA_SAVE_WORLD; }
-    if (act == 2) { Sfx::uiClick(); s_saveBanner[0] = '\0'; setTab(TAB_OPTIONS, world, player, inv, selectedSlot, cfg, false); return GA_NONE; }
-    if (act == 3) { Sfx::uiClick(); s_saveBanner[0] = '\0'; setTab(TAB_DEBUG, world, player, inv, selectedSlot, cfg, false); return GA_NONE; }
-    if (act == 5) { Sfx::uiClick(); s_saveBanner[0] = '\0'; s_achSel = 0; s_achScroll = 0; setTab(TAB_ACHIEVEMENTS, world, player, inv, selectedSlot, cfg, false); return GA_NONE; }
-    if (act == 4) { s_saveBanner[0] = '\0'; return GA_EXIT_TO_TITLE; }
+    if (act == 0) { s_saveBanner[0] = '\0'; s_confirmNoSaveExit = false; setTab(TAB_MAP, world, player, inv, selectedSlot, cfg, false); return GA_NONE; }
+    if (act == 1) { s_pauseSel = 1; s_confirmNoSaveExit = false; return GA_SAVE_WORLD; }
+    if (act == 2) { Sfx::uiClick(); s_saveBanner[0] = '\0'; s_confirmNoSaveExit = false; setTab(TAB_OPTIONS, world, player, inv, selectedSlot, cfg, false); return GA_NONE; }
+    if (act == 3) { Sfx::uiClick(); s_saveBanner[0] = '\0'; s_confirmNoSaveExit = false; setTab(TAB_DEBUG, world, player, inv, selectedSlot, cfg, false); return GA_NONE; }
+    if (act == 5) { Sfx::uiClick(); s_saveBanner[0] = '\0'; s_confirmNoSaveExit = false; s_achSel = 0; s_achScroll = 0; setTab(TAB_ACHIEVEMENTS, world, player, inv, selectedSlot, cfg, false); return GA_NONE; }
+    if (act == 4) { s_saveBanner[0] = '\0'; s_confirmNoSaveExit = false; return GA_EXIT_TO_TITLE; }
+    if (act == 6) {
+        Sfx::uiClick();
+        s_pauseSel = 5;
+        if (s_confirmNoSaveExit) {
+            s_saveBanner[0] = '\0';
+            s_confirmNoSaveExit = false;
+            return GA_EXIT_NO_SAVE;
+        }
+        s_confirmNoSaveExit = true;
+        redraw = true;
+    }
     if (redraw) drawMenuTab(player, cfg);
     return GA_NONE;
 }

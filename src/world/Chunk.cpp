@@ -597,7 +597,7 @@ bool Chunk::rebuildNextDirtySection(const World& world, int minSec, int maxSec, 
                         b.emitTorch(lx, ly, lz, (uint8_t)(inf.tileSide & 0xFFu));
                         continue;
                     }
-                    if (id == BLK_TALL_GRASS || id == BLK_FLOWER_YELLOW || id == BLK_FLOWER_RED) {
+                    if (id == BLK_TALL_GRASS || id == BLK_FLOWER_YELLOW || id == BLK_FLOWER_RED || id == BLK_COBWEB) {
                         const u16 pCol = shadeColor(29, sampleSky(lx, gy, lz), sampleBlk(lx, gy, lz), skyScale, inf.tileSide, isEmber);
                         b.emitCrossPlant(lx, ly, lz, (uint8_t)(inf.tileSide & 0xFFu), pCol);
                         continue;
@@ -651,9 +651,13 @@ bool Chunk::rebuildNextDirtySection(const World& world, int minSec, int maxSec, 
         uint16_t quads = 0;
         uint32_t bytes = 0;
         m_dlOpaque[sec] = b.finish(quads, bytes);
-        m_dlOpaqueQuads[sec] = quads;
+        m_dlOpaqueQuads[sec] = m_dlOpaque[sec] ? quads : 0;
         if (m_dlOpaque[sec] && quads > 0) m_opaqueMask |= (uint16_t)(1u << sec);
-        else                              m_opaqueMask &= (uint16_t)~(1u << sec);
+        else {
+            m_opaqueMask &= (uint16_t)~(1u << sec);
+            // If malloc failed under 4 MB RAM pressure, keep section dirty so it retries once outer DLs are freed!
+            if (quads > 0 && !m_dlOpaque[sec]) m_dirtyMask |= (uint16_t)(1u << sec);
+        }
         m_dlBytes += bytes;
     }
 
@@ -799,7 +803,8 @@ bool Chunk::rebuildNextDirtySection(const World& world, int minSec, int maxSec, 
     return true;
 }
 
-void Chunk::drawOpaque(int& polyBudget, int camSec, int minSection, int maxSection, uint32_t frameId, uint16_t skipMask) const {
+void Chunk::drawOpaque(int& polyBudget, int camSec, int minSection, int maxSection,
+                       uint32_t frameId, uint16_t skipMask, bool skipFloatingRoofs) const {
     if (!m_opaqueMask || polyBudget <= 0) return;
     const int topS = fx::minVal((int)m_maxSec, maxSection);
     if (minSection > topS) return;
@@ -814,8 +819,9 @@ void Chunk::drawOpaque(int& polyBudget, int camSec, int minSection, int maxSecti
         const uint16_t bit = (uint16_t)(1u << s);
         if (skipMask & bit) return;
         if (!(m_opaqueMask & bit)) return;
-        // Never draw an upper roof or treetop floating in mid-air if the supporting section below it was skipped!
-        if (s > camSec && (m_opaqueMask & (1u << (s - 1))) && !(m_drawnSecMask & (1u << (s - 1)))) return;
+        // Above ground: never draw an upper roof or treetop floating if the wall below was skipped!
+        // Underground in caves: ALWAYS allow ceilings & upper cavern rock to draw freely!
+        if (skipFloatingRoofs && s > camSec && (m_opaqueMask & (1u << (s - 1))) && !(m_drawnSecMask & (1u << (s - 1)))) return;
         const int q = (int)m_dlOpaqueQuads[s];
         if (polyBudget < q) return;
         glPushMatrix();

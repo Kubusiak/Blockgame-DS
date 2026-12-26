@@ -101,10 +101,10 @@ bool Inventory::damageEquippedArmor() {
 }
 
 static bool fitsArmorSlot(uint8_t id, int armorSlot) {
-    if (armorSlot == 0) return id == ITM_HELM_IRON  || id == ITM_HELM_DIAMOND;
-    if (armorSlot == 1) return id == ITM_CHEST_IRON || id == ITM_CHEST_DIAMOND;
-    if (armorSlot == 2) return id == ITM_LEGS_IRON  || id == ITM_LEGS_DIAMOND;
-    if (armorSlot == 3) return id == ITM_BOOTS_IRON || id == ITM_BOOTS_DIAMOND;
+    if (armorSlot == 0) return id == ITM_HELM_CHAIN  || id == ITM_HELM_IRON  || id == ITM_HELM_DIAMOND;
+    if (armorSlot == 1) return id == ITM_CHEST_CHAIN || id == ITM_CHEST_IRON || id == ITM_CHEST_DIAMOND;
+    if (armorSlot == 2) return id == ITM_LEGS_CHAIN  || id == ITM_LEGS_IRON  || id == ITM_LEGS_DIAMOND;
+    if (armorSlot == 3) return id == ITM_BOOTS_CHAIN || id == ITM_BOOTS_IRON || id == ITM_BOOTS_DIAMOND;
     return false;
 }
 
@@ -150,15 +150,41 @@ void Inventory::swapOrMerge(int fromIdx, int toIdx, int splitMode) {
     b = tmp;
 }
 
+bool Inventory::quickEquipArmor(int fromIdx) {
+    if (fromIdx < 0 || fromIdx >= TOTAL_SLOTS || m_slots[fromIdx].empty()) return false;
+    if (fromIdx >= ARMOR_BASE) {
+        // Unequip back to first empty bag/hotbar slot
+        for (int i = 0; i < MAIN_SIZE; i++) {
+            if (m_slots[i].empty()) {
+                m_slots[i] = m_slots[fromIdx];
+                m_slots[fromIdx].clear();
+                return true;
+            }
+        }
+        return false;
+    }
+    for (int a = 0; a < ARMOR_SIZE; a++) {
+        if (fitsArmorSlot(m_slots[fromIdx].id, a)) {
+            swapOrMerge(fromIdx, ARMOR_BASE + a, 0);
+            return true;
+        }
+    }
+    return false;
+}
+
 int Inventory::armorPoints() const {
     int pts = 0;
-    if (m_slots[ARMOR_BASE + 0].id == ITM_HELM_IRON)     pts += 2;
-    else if (m_slots[ARMOR_BASE + 0].id == ITM_HELM_DIAMOND)  pts += 3;
-    if (m_slots[ARMOR_BASE + 1].id == ITM_CHEST_IRON)    pts += 6;
-    else if (m_slots[ARMOR_BASE + 1].id == ITM_CHEST_DIAMOND) pts += 8;
-    if (m_slots[ARMOR_BASE + 2].id == ITM_LEGS_IRON)     pts += 5;
-    else if (m_slots[ARMOR_BASE + 2].id == ITM_LEGS_DIAMOND)  pts += 6;
-    if (m_slots[ARMOR_BASE + 3].id == ITM_BOOTS_IRON)    pts += 2;
-    else if (m_slots[ARMOR_BASE + 3].id == ITM_BOOTS_DIAMOND) pts += 3;
+    if (m_slots[ARMOR_BASE + 0].id == ITM_HELM_CHAIN)        pts += 2;
+    else if (m_slots[ARMOR_BASE + 0].id == ITM_HELM_IRON)    pts += 2;
+    else if (m_slots[ARMOR_BASE + 0].id == ITM_HELM_DIAMOND) pts += 3;
+    if (m_slots[ARMOR_BASE + 1].id == ITM_CHEST_CHAIN)       pts += 5;
+    else if (m_slots[ARMOR_BASE + 1].id == ITM_CHEST_IRON)   pts += 6;
+    else if (m_slots[ARMOR_BASE + 1].id == ITM_CHEST_DIAMOND)pts += 8;
+    if (m_slots[ARMOR_BASE + 2].id == ITM_LEGS_CHAIN)        pts += 4;
+    else if (m_slots[ARMOR_BASE + 2].id == ITM_LEGS_IRON)    pts += 5;
+    else if (m_slots[ARMOR_BASE + 2].id == ITM_LEGS_DIAMOND) pts += 6;
+    if (m_slots[ARMOR_BASE + 3].id == ITM_BOOTS_CHAIN)       pts += 1;
+    else if (m_slots[ARMOR_BASE + 3].id == ITM_BOOTS_IRON)   pts += 2;
+    else if (m_slots[ARMOR_BASE + 3].id == ITM_BOOTS_DIAMOND)pts += 3;
     return pts;
 }

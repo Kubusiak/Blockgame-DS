@@ -257,7 +257,9 @@ int main() {
     int  lastTouchX = 0, lastTouchY = 0;
     int  swingTimer = 0;
     int  equipTimer = 0;
+    int  eatTimer   = 0;
     int  bowCharge  = 0;
+    int  autoSaveTicks = 3600;   // Auto-save countdown (3 min @ 20 TPS)
     int  prevSelectedSlot = 0;
     int  walkBobPhase = 0;
     int  stepDistAcc = 0;
@@ -265,6 +267,8 @@ int main() {
     int  deathTicks = 0;
     bool prevInWater = false;
     bool prevEyeInWater = false;
+    bool prevInCave = false;
+    bool prevBedrockFog = false;
     bool prevSprinting = false;
     // Authentic Survival hold-to-mine state
     bool     mineActive   = false;
@@ -355,10 +359,18 @@ int main() {
                     int topY = Chunk::H - 2;
                     while (topY > 2 && !Blocks::isSolid(g_world.getBlock(px, topY, pz))) topY--;
                     g_player.spawn(px, topY + 1, pz, g_cfg.creative);
+                    if (g_cfg.bonusChest) {
+                        WorldGen::spawnBonusChest(g_world, px, topY + 1, pz);
+                    }
                     saveCurrentWorld();
                 }
 
                 g_state = STATE_PLAYING;
+                prevEyeInWater = false;
+                prevInCave     = false;
+                prevBedrockFog = false;
+                prevSprinting  = false;
+                autoSaveTicks  = 3600;
                 HudOverlay::updateGameplay(g_player, g_world, g_cfg, true);
                 UiScreens::setTab(TAB_MAP, g_world, g_player, g_inv, g_selectedSlot, g_cfg, false);
                 lastLoopTicks = Profiler::nowTicks();
@@ -412,6 +424,7 @@ int main() {
                     }
                     g_player.armor = g_inv.armorPoints();
                     prevEyeInWater = false;
+                    prevInCave     = false;
                     prevSprinting  = false;
                     Renderer3D::setupProjection(g_cfg.viewRadius * 8, false, 70);
                     HudOverlay::clear();
@@ -534,8 +547,14 @@ int main() {
             enterTitle(false);
             prevTouch = touchHeld;
             continue;
+        } else if (uiAct == GA_EXIT_NO_SAVE) {
+            prevEyeInWater = false;
+            enterTitle(false);
+            prevTouch = touchHeld;
+            continue;
         } else if (uiAct == GA_SAVE_WORLD) {
             if (saveCurrentWorld()) {
+                autoSaveTicks = 3600;
                 Sfx::craftDone();
                 UiScreens::showSaveBanner("World Saved!");
             } else {
@@ -592,7 +611,8 @@ int main() {
             Sfx::setEnabled(g_cfg.sfxEnabled);
             MusicPlayer::setEnabled(g_cfg.musicEnabled);
             g_world.setViewRadius(g_cfg.viewRadius);
-            Renderer3D::setupProjection(g_cfg.viewRadius * 8, g_player.eyeInWater, g_player.sprinting ? 78 : 70);
+            const int effDist = prevInCave ? fx::minVal(g_cfg.viewRadius * 8, 18) : (g_cfg.viewRadius * 8);
+            Renderer3D::setupProjection(effDist, g_player.eyeInWater, g_player.sprinting ? 78 : 70);
             HudOverlay::updateGameplay(g_player, g_world, g_cfg, true);
         }
 
@@ -660,12 +680,23 @@ int main() {
                     if (!g_player.creative) {
                         // Authentic Survival harvest rules: spawn real 3D dropped items in the world!
                         if (Blocks::canHarvest(brokenId, heldId)) {
+                            const bool withShears = (heldId == ITM_SHEARS);
                             if (brokenId == BLK_LEAVES) {
-                                const uint32_t r = nextDropRand() % 20u;
-                                if (r < 3u)      DropManager::spawnAtBlock(bx, by, bz, ITM_APPLE, 1);
-                                else if (r < 6u) DropManager::spawnAtBlock(bx, by, bz, ITM_STICK, 1);
+                                if (withShears) {
+                                    DropManager::spawnAtBlock(bx, by, bz, BLK_LEAVES, 1);
+                                } else {
+                                    const uint32_t r = nextDropRand() % 20u;
+                                    if (r < 3u)      DropManager::spawnAtBlock(bx, by, bz, ITM_APPLE, 1);
+                                    else if (r < 6u) DropManager::spawnAtBlock(bx, by, bz, ITM_STICK, 1);
+                                }
                             } else if (brokenId == BLK_TALL_GRASS) {
-                                if ((nextDropRand() % 3u) == 0) DropManager::spawnAtBlock(bx, by, bz, ITM_WHEAT, 1);
+                                if (withShears) {
+                                    DropManager::spawnAtBlock(bx, by, bz, BLK_TALL_GRASS, 1);
+                                } else if ((nextDropRand() % 3u) == 0) {
+                                    DropManager::spawnAtBlock(bx, by, bz, ITM_WHEAT, 1);
+                                }
+                            } else if (brokenId == BLK_COBWEB && withShears) {
+                                DropManager::spawnAtBlock(bx, by, bz, BLK_COBWEB, 1);
                             } else {
                                 const uint8_t drop = Blocks::info(brokenId).dropId;
                                 if (drop != BLK_AIR) {
@@ -730,7 +761,12 @@ int main() {
                     }
                 }
             }
-            // TU5 Chargeable Bow: hold Use (default L) to draw, release to fire 3D arrow!
+            // Sword Blocking: hold [Use] while holding any Sword -> defensive raise & 50% damage reduction!
+            {
+                const ItemStack& heldSw = g_inv.slot(g_selectedSlot);
+                g_player.blocking = (!heldSw.empty() && Blocks::itemToolKind(heldSw.id) == TOOL_SWORD && useHeld);
+            }
+            // Chargeable Bow: hold Use (default L) to draw, release to fire 3D arrow!
             {
                 const ItemStack& heldBow = g_inv.slot(g_selectedSlot);
                 if (!heldBow.empty() && heldBow.id == ITM_BOW) {
@@ -762,18 +798,14 @@ int main() {
                 } else {
                 const ItemStack& held = g_inv.slot(g_selectedSlot);
                 const uint8_t heldId = held.empty() ? (uint8_t)BLK_AIR : held.id;
-                const bool isFood = (heldId == ITM_BREAD || heldId == ITM_APPLE || heldId == ITM_MELON_SLICE ||
-                                     heldId == ITM_PORK_RAW || heldId == ITM_PORK_COOKED);
-                if (!g_player.creative && isFood && g_player.hunger < 20) {
-                    int hRest = 2, sRest = 1;
-                    if (heldId == ITM_PORK_COOKED) { hRest = 8; sRest = 12; Achievements::unlock(ACH_PORK_CHOP); }
-                    else if (heldId == ITM_BREAD)  { hRest = 5; sRest = 6; }
-                    else if (heldId == ITM_APPLE)  { hRest = 4; sRest = 2; }
-                    else if (heldId == ITM_PORK_RAW){ hRest = 3; sRest = 2; }
+                const int hRest = Blocks::foodHunger(heldId);
+                if (!g_player.creative && hRest > 0 && g_player.hunger < 20) {
+                    const int sRest = Blocks::foodSat(heldId);
+                    if (heldId == ITM_PORK_COOKED || heldId == ITM_STEAK) Achievements::unlock(ACH_PORK_CHOP);
                     g_player.eatFood(hRest, sRest);
                     g_inv.removeOne(g_selectedSlot);
-                    swingTimer = 10;
-                    Sfx::craftDone();
+                    eatTimer = 12;
+                    Sfx::eatFood();
                     UiScreens::markInventoryDirty();
                 } else if (heldId == ITM_BUCKET) {
                     // Scoop Water or Lava with Empty Bucket!
@@ -968,6 +1000,19 @@ int main() {
                 }
                 if (swingTimer > 0) swingTimer--;
                 if (equipTimer > 0) equipTimer--;
+                if (eatTimer > 0) {
+                    eatTimer--;
+                    if (eatTimer == 6) Sfx::eatFood();   // second crisp munch sound!
+                }
+                // Periodic Auto-Save Countdown (every 3 minutes when SD card is available)
+                if (WorldSave::isAvailable() && g_activeSaveSlot >= 0) {
+                    if (--autoSaveTicks <= 0) {
+                        autoSaveTicks = 3600;
+                        if (saveCurrentWorld()) {
+                            HudOverlay::showNoticeCard(BLK_CHEST, "AUTO-SAVED", "World progress & companions", "saved safely to SD card!", 50);
+                        }
+                    }
+                }
                 if (g_player.inWater && !prevInWater) Sfx::splash();
                 prevInWater = g_player.inWater;
                 if (g_player.eyeInWater && !g_player.creative) {
@@ -1038,17 +1083,24 @@ int main() {
             // Even VBlank: dedicated to fast 3D submission + glFlush(0) (~3-5 ms -> rock-solid 30 FPS!)
             const bool uw = g_player.eyeInWater;
             const bool sp = g_player.sprinting;
-            if (uw != prevEyeInWater || sp != prevSprinting) {
+            const bool inCave = !uw && g_world.isEnclosedCave(g_player.x, g_player.eyeY(), g_player.z);
+            const bool bedrockFog = (!uw && g_world.dimension() == 0 && g_player.y < fx::fromInt(13));
+            if (uw != prevEyeInWater || sp != prevSprinting || inCave != prevInCave || bedrockFog != prevBedrockFog) {
                 prevEyeInWater = uw;
                 prevSprinting  = sp;
-                Renderer3D::setupProjection(g_cfg.viewRadius * 8, uw, sp ? 78 : 70);
+                prevInCave     = inCave;
+                prevBedrockFog = bedrockFog;
+                // Bedrock depth fog (13b) & cave fog (18b) keep 100% of visible stone walls within DS GPU polygon cap!
+                int effDist = g_cfg.viewRadius * 8;
+                if (bedrockFog)  effDist = fx::minVal(effDist, 13);
+                else if (inCave) effDist = fx::minVal(effDist, 18);
+                Renderer3D::setupProjection(effDist, uw, sp ? 78 : 70);
             }
             u8 skyR = 16, skyG = 23, skyB = 31;
-            const bool inCave = !uw && g_world.isEnclosedCave(g_player.x, g_player.eyeY(), g_player.z);
             if (uw) {
                 skyR = 2; skyG = 7; skyB = 16;   // deep rich aquatic underwater fog & void
-            } else if (inCave) {
-                skyR = 2; skyG = 2; skyB = 3;    // dark subterranean cave mist (no blue sky peeking through caves!)
+            } else if (inCave || bedrockFog) {
+                skyR = 2; skyG = 2; skyB = 3;    // dark subterranean cave & bedrock mist
             } else {
                 g_world.skyColor(skyR, skyG, skyB);
             }
@@ -1077,7 +1129,8 @@ int main() {
             const int effSky = (g_world.getSkyLight(px, py, pz) * g_world.skyLightScale()) / 15;
             const int blkL   = g_world.getBlockLight(px, py, pz);
             const uint8_t heldId = g_inv.slot(g_selectedSlot).empty() ? (uint8_t)BLK_AIR : g_inv.slot(g_selectedSlot).id;
-            Renderer3D::drawFirstPersonHeld(heldId, swingTimer, equipTimer, walkBobPhase, fx::maxVal(effSky, blkL), bowCharge);
+            Renderer3D::drawFirstPersonHeld(heldId, swingTimer, equipTimer, walkBobPhase, fx::maxVal(effSky, blkL),
+                                            bowCharge, g_player.blocking, eatTimer);
             if (uw) {
                 Renderer3D::drawUnderwaterOverlay(g_world.worldTime());
             }
@@ -1101,7 +1154,7 @@ int main() {
                 }
             }
             MusicPlayer::update(true);
-            g_world.update(g_player.x, g_player.eyeY(), g_player.z, 4);
+            g_world.update(g_player.x, g_player.eyeY(), g_player.z, prevInCave ? 6 : 4);
             HudOverlay::updateGameplay(g_player, g_world, g_cfg, false);
         }
 

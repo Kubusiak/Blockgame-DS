@@ -1,4 +1,5 @@
 #include "world/WorldGen.h"
+#include "world/World.h"
 #include "world/Chunk.h"
 #include "world/Block.h"
 #include "world/BlockEntities.h"
@@ -610,12 +611,53 @@ void WorldGen::findSafeDrySpawn(uint32_t seed, WorldSize size, WorldType type, i
     outX = 0; outZ = 0; outY = estimateSurfaceY(0, 0, seed, size, type);
 }
 
+void WorldGen::spawnBonusChest(World& world, int sx, int sy, int sz) {
+    const int cx = sx + 2;
+    const int cz = sz;
+    int cy = sy;
+    while (cy > 4 && !Blocks::isSolid(world.getBlock(cx, cy - 1, cz))) cy--;
+    while (cy < Chunk::H - 3 && Blocks::isSolid(world.getBlock(cx, cy, cz))) cy++;
+
+    world.setBlock(cx, cy, cz, BLK_CHEST);
+    ChestEntity* ch = BlockEntities::getOrCreateChest(cx, cy, cz);
+    if (ch) {
+        ch->items[0] = { ITM_WOOD_PICKAXE, 1, 0, 0 };
+        ch->items[1] = { ITM_WOOD_AXE,     1, 0, 0 };
+        ch->items[2] = { BLK_LOG,          6, 0, 0 };
+        ch->items[3] = { BLK_PLANKS,       8, 0, 0 };
+        ch->items[4] = { ITM_STICK,        6, 0, 0 };
+        ch->items[5] = { ITM_BREAD,        3, 0, 0 };
+        ch->items[6] = { ITM_APPLE,        3, 0, 0 };
+        ch->items[7] = { BLK_TORCH,        4, 0, 0 };
+    }
+    static const int8_t TOFF[4][2] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
+    for (int i = 0; i < 4; i++) {
+        const int tx = cx + TOFF[i][0], tz = cz + TOFF[i][1];
+        if (world.getBlock(tx, cy, tz) == BLK_AIR && Blocks::isSolid(world.getBlock(tx, cy - 1, tz))) {
+            world.setBlock(tx, cy, tz, BLK_TORCH);
+        }
+    }
+}
+
 void WorldGen::generateChunk(Chunk& c, uint32_t seed, WorldSize size, WorldType type, uint8_t dimension) {
     const int baseGX = c.cx() * Chunk::W;
     const int baseGZ = c.cz() * Chunk::D;
 
-    // --- Dimension 1: Dramatic Volcanic Ember Realm (sculpted lava seas at Y<=24, cliffs Y=25..38, ceiling Y=52..60, glowstone!) ---
+    // --- Dimension 1: Dramatic Volcanic Ember Realm (or console-style Flat Ember Realm in Superflat worlds!) ---
     if (dimension == 1) {
+        if (type == WT_SUPERFLAT) {
+            for (int lz = 0; lz < Chunk::D; lz++) {
+                for (int lx = 0; lx < Chunk::W; lx++) {
+                    c.setBlockRaw(lx, 0, lz, BLK_BEDROCK);
+                    for (int y = 1; y <= 30; y++) c.setBlockRaw(lx, y, lz, BLK_NETHERRACK);
+                    c.setBlockRaw(lx, 63, lz, BLK_BEDROCK);
+                }
+            }
+            c.recomputeHeightAndSky();
+            c.setGenerated(true);
+            c.markAllSectionsDirty();
+            return;
+        }
         for (int lz = 0; lz < Chunk::D; lz++) {
             for (int lx = 0; lx < Chunk::W; lx++) {
                 const int gx = baseGX + lx;

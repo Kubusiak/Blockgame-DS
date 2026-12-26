@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 class Chunk;
+class World;
 struct ChestEntity;
 
 // Authentic LCE world size presets (bounded worlds surrounded by ocean + border, or infinite)
@@ -55,6 +56,9 @@ namespace WorldGen {
     int  estimateSurfaceY(int gx, int gz, uint32_t seed, WorldSize size, WorldType type);
     // Spirals outward from (0, 0) to guarantee a dry-land spawn above sea level inside world bounds.
     void findSafeDrySpawn(uint32_t seed, WorldSize size, WorldType type, int& outX, int& outY, int& outZ);
+
+    // Places an optional starter Bonus Chest + 4 surrounding Torches beside the new-world spawn point.
+    void spawnBonusChest(World& world, int sx, int sy, int sz);
 }
 
 #endif

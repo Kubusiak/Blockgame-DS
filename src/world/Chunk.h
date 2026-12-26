@@ -105,8 +105,9 @@ public:
     bool rebuildNextDirtySection(const World& world, int minSec = 0, int maxSec = SECTIONS - 1, int preferSec = SECTIONS - 1);
 
     // Draws built opaque, greedy seabed, or water sections in [minSection..maxSection], prioritized around camSec!
-    // Pass `skipMask` (e.g. already-drawn eye-level band) to avoid double-drawing in 2-pass priority rendering.
-    void drawOpaque(int& polyBudget, int camSec, int minSection, int maxSection, uint32_t frameId, uint16_t skipMask = 0) const;
+    // Pass `skipMask` (e.g. already-drawn eye-level band) to avoid double-drawing in multi-pass priority rendering.
+    void drawOpaque(int& polyBudget, int camSec, int minSection, int maxSection, uint32_t frameId,
+                    uint16_t skipMask = 0, bool skipFloatingRoofs = true) const;
     void drawSeabed(int& polyBudget, uint32_t frameId) const;
     void drawWater(int& polyBudget, int camSec, int minSection = 0, int maxSection = SECTIONS - 1) const;
 

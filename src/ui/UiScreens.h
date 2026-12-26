@@ -39,6 +39,7 @@ enum ControlAction : uint8_t {
 
 struct GameSettings {
     bool          creative       = false;
+    bool          bonusChest     = false;
     WorldSize     worldSize      = WS_CLASSIC_128;
     WorldType     worldType      = WT_DEFAULT;
     int           viewRadius     = 4;       // 1=Tiny(12b), 2=Short(16b), 3=Normal(24b), 4=Far(32b)
@@ -109,7 +110,8 @@ enum GameplayUiAction : uint8_t {
     GA_DEBUG_HEAL,
     GA_SETTINGS_CHANGED,
     GA_SAVE_WORLD,
-    GA_EXIT_TO_TITLE
+    GA_EXIT_TO_TITLE,
+    GA_EXIT_NO_SAVE
 };
 
 namespace UiScreens {

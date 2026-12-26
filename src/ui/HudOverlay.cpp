@@ -460,7 +460,7 @@ void HudOverlay::updateGameplay(const Player& player, const World& world, const 
         player.hunger != s_lastHunger || player.creative != s_lastCreative ||
         player.eyeInWater != s_lastEyeWat || airFull != s_lastAir || hurtNow != s_lastHurt ||
         player.xpLevel != s_lastXpLvl || player.xpProgress != s_lastXpProg) {
-        clearRect(fb, 2, 0, 254, 30);
+        clearRect(fb, 2, 0, 254, s_tipActive ? 19 : 30);
         clearRect(fb, 2, 176, 110, 192);
         if (!player.creative) {
             // Top XP Bar (x=6..249, y=1..5, segmented every 16px, authentic bright BlockCraftDS XP green!)
@@ -495,8 +495,8 @@ void HudOverlay::updateGameplay(const Player& player, const World& world, const 
                                           ((i * 2 + 1 == player.hunger) ? HI_FOOD_HALF : HI_FOOD_EMPTY);
                 blitHudIcon(fb, 241 - i * 9, 7, fSlot);
             }
-            // Air Bubbles right underneath Hunger when submerged (y=18)
-            if (player.eyeInWater) {
+            // Air Bubbles right underneath Hunger when submerged (y=18) — skip while Field Guide card covers y=20..76!
+            if (player.eyeInWater && !s_tipActive) {
                 const bool popping = (player.air > 0) && ((player.air % 30) < 6);
                 for (int i = 0; i < airFull && i < 10; i++) {
                     const bool isLast = (i == airFull - 1) && popping;

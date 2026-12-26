@@ -396,8 +396,8 @@ bool World::isEnclosedCave(fx::fx32 camX, fx::fx32 camY, fx::fx32 camZ) const {
     const int gx = fx::floorToInt(camX);
     const int gy = fx::floorToInt(camY);
     const int gz = fx::floorToInt(camZ);
-    if (gy >= 46) return false;
-    if (getSkyLight(gx, gy, gz) > 1) return false;
+    if (gy >= 45) return false;
+    if (getSkyLight(gx, gy, gz) > 3) return false;
     // Confirm there is actual solid stone/dirt ceiling above (not just under a tree canopy!)
     for (int y = gy + 1; y < Chunk::H - 1 && y <= gy + 24; y++) {
         const uint8_t b = getBlock(gx, y, gz);
@@ -408,11 +408,15 @@ bool World::isEnclosedCave(fx::fx32 camX, fx::fx32 camY, fx::fx32 camZ) const {
 
 void World::update(fx::fx32 playerX, fx::fx32 playerY, fx::fx32 playerZ, uint32_t budgetMs) {
     if (!m_pool) return;
-    const int pcx = fx::floorToInt(playerX) >> 3;
-    const int pcz = fx::floorToInt(playerZ) >> 3;
-    const int camSec = fx::clamp(fx::floorToInt(playerY) >> 3, 0, Chunk::SECTIONS - 1);
-    const bool underground = (m_dimension == 0 && fx::floorToInt(playerY) < 44 &&
-                              getSkyLight(fx::floorToInt(playerX), fx::floorToInt(playerY), fx::floorToInt(playerZ)) <= 4);
+    const int gx = fx::floorToInt(playerX);
+    const int gy = fx::floorToInt(playerY);
+    const int gz = fx::floorToInt(playerZ);
+    const int pcx = gx >> 3;
+    const int pcz = gz >> 3;
+    const int camSec = fx::clamp(gy >> 3, 0, Chunk::SECTIONS - 1);
+    const int eyeSky = getSkyLight(gx, gy, gz);
+    // Start pre-meshing caves early when descending into cave mouths/mines (gy < 40 OR dim skylight < 45)!
+    const bool underground = (m_dimension == 0 && (gy < 40 || (gy < 45 && eyeSky <= 8)));
 
     if (m_allClean && pcx == m_centerCX && pcz == m_centerCZ &&
         underground == m_wasUnderground && (!underground || camSec == m_centerSec)) {
@@ -426,10 +430,25 @@ void World::update(fx::fx32 playerX, fx::fx32 playerY, fx::fx32 playerZ, uint32_
     m_centerSec = camSec;
     m_wasUnderground = underground;
 
+    // When deep underground on 4 MB DS, free invisible outer-ring (r==4) display lists first so cave DLs NEVER run out of heap!
+    if (underground && m_radius >= 4) {
+        for (int i = 0; i < POOL_SIZE; i++) {
+            Chunk& c = m_pool[i];
+            if (!c.generated() || c.displayListBytes() == 0) continue;
+            const int adx = fx::abs(c.cx() - pcx);
+            const int adz = fx::abs(c.cz() - pcz);
+            if (adx >= 4 || adz >= 4) {
+                c.freeDisplayLists();
+                c.markAllSectionsDirty();
+            }
+        }
+    }
+
     // Ring-by-ring progressive streaming: generate AND mesh inner rings first, then expand smoothly up to Far (32b).
-    // Underground: mesh full cave sections (0..camSec+2) up to ring 3 (7x7 = 24b) prioritizing camSec first!
-    // Above ground: mesh down to minSec=0 for inner 5x5 (r<=2) so cave mouths & ravines never show empty sky!
-    for (int r = 0; r <= m_radius; r++) {
+    // Underground: 2-pass cave streaming -> FIRST mesh eye band [camSec-1..camSec+1] for r=0..2 (fast on 67 MHz DS!),
+    // THEN fill remaining cave sections [0..camSec+2] up to r=3!
+    const int activeMaxR = underground ? fx::minVal(m_radius, 3) : m_radius;
+    for (int r = 0; r <= activeMaxR; r++) {
         // Step A: Generate any missing chunks in ring r
         for (int dz = -r; dz <= r; dz++) {
             for (int dx = -r; dx <= r; dx++) {
@@ -459,7 +478,7 @@ void World::update(fx::fx32 playerX, fx::fx32 playerY, fx::fx32 playerZ, uint32_
             }
         }
 
-        // Step B: Mesh dirty sections in ring r (surface & ocean floor FIRST across all rings when above ground!)
+        // Step B: Mesh dirty sections in ring r
         for (int dz = -r; dz <= r; dz++) {
             for (int dx = -r; dx <= r; dx++) {
                 if (fx::abs(dx) != r && fx::abs(dz) != r) continue;
@@ -471,11 +490,11 @@ void World::update(fx::fx32 playerX, fx::fx32 playerY, fx::fx32 playerZ, uint32_
                 int prefSec = fx::clamp(camSec, 0, maxSec);
                 if (m_dimension == 0) {
                     if (underground) {
-                        // In caves: build cave sections up to r<=3 around player eye Y first (no hollow blue void!)
-                        if (r <= 3) {
-                            minSec = 0;
-                            maxSec = fx::minVal(c->maxSec(), camSec + 2);
-                            prefSec = camSec;
+                        // Pass 1 underground: eye-level band [camSec-1..camSec+1] FIRST across r=0..2 so tunnel walls appear instantly!
+                        if (r <= 2) {
+                            minSec = fx::maxVal(0, camSec - 1);
+                            maxSec = fx::minVal(c->maxSec(), camSec + 1);
+                            prefSec = fx::clamp(camSec, minSec, maxSec);
                         } else {
                             continue;
                         }
@@ -488,6 +507,25 @@ void World::update(fx::fx32 playerX, fx::fx32 playerY, fx::fx32 playerZ, uint32_
                 while (c->hasDirtySection(minSec, maxSec)) {
                     c->rebuildNextDirtySection(*this, minSec, maxSec, prefSec);
                     if (Profiler::elapsedMs(t0) >= budgetMs) return;
+                }
+            }
+        }
+    }
+
+    // Step B2 (underground): now fill remaining deeper/higher cave sections [0..camSec+2] across r=0..3!
+    if (m_dimension == 0 && underground) {
+        for (int r = 0; r <= activeMaxR; r++) {
+            for (int dz = -r; dz <= r; dz++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    if (fx::abs(dx) != r && fx::abs(dz) != r) continue;
+                    Chunk* c = findChunk(pcx + dx, pcz + dz);
+                    if (!c || !c->generated()) continue;
+                    const int maxS = fx::minVal(c->maxSec(), camSec + 2);
+                    const int prefS = fx::clamp(camSec, 0, maxS);
+                    while (c->hasDirtySection(0, maxS)) {
+                        c->rebuildNextDirtySection(*this, 0, maxS, prefS);
+                        if (Profiler::elapsedMs(t0) >= budgetMs) return;
+                    }
                 }
             }
         }
@@ -844,11 +882,11 @@ void World::drawAll(fx::fx32 camX, fx::fx32 camY, fx::fx32 camZ, int yawBrads, i
     const bool openSkyAbove = (m_dimension == 0 && camGY >= 42 && eyeSky >= 12);
     const bool inCave       = isEnclosedCave(camX, camY, camZ);
 
-    // Pitch-aware block-space frustum test: keeps full 3x3 ring when pitched steeply down/up (underwater seabed / cliffs!)
-    // while culling strictly behind-camera chunks at level pitch to save ~500 polygons/frame!
+    // Pitch-aware block-space frustum test: keeps full 3x3 ring inside enclosed caves OR when pitched steeply!
+    // Culls strictly behind-camera chunks at level pitch above ground to save ~500 polygons/frame.
     auto inFrustum = [&](int dx, int dz, int& outSideBlk) -> bool {
         if (dx == 0 && dz == 0) { outSideBlk = 0; return true; }
-        if (absPitch > 2600 && fx::abs(dx) <= 1 && fx::abs(dz) <= 1) {
+        if ((inCave || absPitch > 2600) && fx::abs(dx) <= 1 && fx::abs(dz) <= 1) {
             outSideBlk = 0;
             return true;
         }
@@ -904,39 +942,74 @@ void World::drawAll(fx::fx32 camX, fx::fx32 camY, fx::fx32 camZ, int yawBrads, i
     glBindTexture(0, Atlas::textureId());
 
     // Hardware Nintendo DS GX limit is 6,144 vertices (= 1,536 independent quads)!
-    // Only carve seabed/water reserves when seabed/water is actually visible -> +250 extra quads for inland villages & forests!
+    // Inside a cave: NEVER reserve polygons for invisible surface ocean/seabed (+206 extra quads for cave walls!).
     bool anySeabed = false, anyWater = false;
-    for (int i = 0; i < visCount; i++) {
-        if (s_vis[i].c->hasSeabed()) anySeabed = true;
-        if (s_vis[i].c->hasWater())  anyWater  = true;
+    if (!inCave) {
+        for (int i = 0; i < visCount; i++) {
+            if (s_vis[i].c->hasSeabed()) anySeabed = true;
+            if (s_vis[i].c->hasWater())  anyWater  = true;
+        }
+    } else {
+        for (int i = 0; i < visCount; i++) {
+            if (s_vis[i].c->hasWater()) { anyWater = true; break; }
+        }
     }
-    const int seabedReserve = anySeabed ? 140 : 0;
-    const int waterReserve  = anyWater  ? 90  : 0;
+    const int seabedReserve = (!inCave && anySeabed) ? 140 : 0;
+    const int waterReserve  = anyWater ? (inCave ? 24 : 90) : 0;
     int opaqueBudget = 1440 - seabedReserve - waterReserve;
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_FOG | POLY_ID(0));
 
-    // Pass 1A: Eye-level vertical band [camSec-1 .. camSec+1] across ALL visible chunks FIRST!
-    // Guarantees terrain, walls, hills, and cave tunnels directly in front of the player NEVER drop or float!
-    const int bandLo = fx::maxVal(0, camSec - 1);
-    const int bandHi = fx::minVal(Chunk::SECTIONS - 1, camSec + 1);
-    const uint16_t bandMask = (uint16_t)(((1u << (bandHi - bandLo + 1)) - 1u) << bandLo);
-    for (int i = 0; i < visCount && opaqueBudget > 0; i++) {
-        if (!s_vis[i].c->hasOpaque()) continue;
-        const int lo = fx::maxVal((int)s_vis[i].minSec, bandLo);
-        const int hi = fx::minVal((int)s_vis[i].maxSec, bandHi);
-        if (lo <= hi) {
-            s_vis[i].c->drawOpaque(opaqueBudget, camSec, lo, hi, frameId, 0);
+    if (inCave) {
+        // 3-Tier Cave Rendering:
+        //   Tier 1: Exact eye-level section (camSec) across ALL visible chunks FIRST (zero missing tunnel walls!)
+        //   Tier 2: Immediate floor & ceiling (camSec-1, camSec+1) across visible chunks NEXT
+        //   Tier 3: Remaining cave sections (skipFloatingRoofs = false so ceilings NEVER get dropped!)
+        const uint16_t eyeBit = (uint16_t)(1u << camSec);
+        for (int i = 0; i < visCount && opaqueBudget > 0; i++) {
+            if (!s_vis[i].c->hasOpaque()) continue;
+            if (camSec >= (int)s_vis[i].minSec && camSec <= (int)s_vis[i].maxSec) {
+                s_vis[i].c->drawOpaque(opaqueBudget, camSec, camSec, camSec, frameId, 0, false);
+            }
+        }
+        const int bandLo = fx::maxVal(0, camSec - 1);
+        const int bandHi = fx::minVal(Chunk::SECTIONS - 1, camSec + 1);
+        const uint16_t bandMask = (uint16_t)(((1u << (bandHi - bandLo + 1)) - 1u) << bandLo);
+        for (int i = 0; i < visCount && opaqueBudget > 0; i++) {
+            if (!s_vis[i].c->hasOpaque()) continue;
+            const int lo = fx::maxVal((int)s_vis[i].minSec, bandLo);
+            const int hi = fx::minVal((int)s_vis[i].maxSec, bandHi);
+            if (lo <= hi) {
+                s_vis[i].c->drawOpaque(opaqueBudget, camSec, lo, hi, frameId, eyeBit, false);
+            }
+        }
+        for (int i = 0; i < visCount && opaqueBudget > 0; i++) {
+            if (!s_vis[i].c->hasOpaque()) continue;
+            s_vis[i].c->drawOpaque(opaqueBudget, camSec, s_vis[i].minSec, s_vis[i].maxSec, frameId, bandMask, false);
+        }
+    } else {
+        // Pass 1A: Eye-level vertical band [camSec-1 .. camSec+1] across ALL visible chunks FIRST!
+        // Guarantees terrain, walls, hills, and cave mouths directly in front of the player NEVER drop or float!
+        const int bandLo = fx::maxVal(0, camSec - 1);
+        const int bandHi = fx::minVal(Chunk::SECTIONS - 1, camSec + 1);
+        const uint16_t bandMask = (uint16_t)(((1u << (bandHi - bandLo + 1)) - 1u) << bandLo);
+        for (int i = 0; i < visCount && opaqueBudget > 0; i++) {
+            if (!s_vis[i].c->hasOpaque()) continue;
+            const int lo = fx::maxVal((int)s_vis[i].minSec, bandLo);
+            const int hi = fx::minVal((int)s_vis[i].maxSec, bandHi);
+            if (lo <= hi) {
+                s_vis[i].c->drawOpaque(opaqueBudget, camSec, lo, hi, frameId, 0, true);
+            }
+        }
+
+        // Pass 1B: Remaining vertical sections (tall treetops, deep cliffs, cave ceilings/floors) with remaining budget!
+        for (int i = 0; i < visCount && opaqueBudget > 0; i++) {
+            if (!s_vis[i].c->hasOpaque()) continue;
+            s_vis[i].c->drawOpaque(opaqueBudget, camSec, s_vis[i].minSec, s_vis[i].maxSec, frameId, bandMask, true);
         }
     }
 
-    // Pass 1B: Remaining vertical sections (tall treetops, deep cliffs, cave ceilings/floors) with remaining budget!
-    for (int i = 0; i < visCount && opaqueBudget > 0; i++) {
-        if (!s_vis[i].c->hasOpaque()) continue;
-        s_vis[i].c->drawOpaque(opaqueBudget, camSec, s_vis[i].minSec, s_vis[i].maxSec, frameId, bandMask);
-    }
-
-    // Pass 1C: Dedicated opaque greedy-meshed ocean floor (guaranteed reserve + leftover opaque -> ZERO missing seabed chunks!)
-    int seabedBudget = seabedReserve + opaqueBudget;
+    // Pass 1C: Dedicated opaque greedy-meshed ocean floor (skipped when deep inside enclosed cave!)
+    int seabedBudget = inCave ? 0 : (seabedReserve + opaqueBudget);
     bool seabedBound = false;
     for (int i = 0; i < visCount && seabedBudget > 0; i++) {
         if (!s_vis[i].c->hasSeabed()) continue;

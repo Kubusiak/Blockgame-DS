@@ -118,15 +118,17 @@ namespace {
                 dropId = BLK_WOOL;
                 break;
             case MOB_COW:
-                dropId = ITM_PORK_RAW;
-                dropCnt = 2;
+                dropId = ITM_BEEF_RAW;
+                dropCnt = (uint8_t)(1 + (nextRand() & 1u));
                 break;
             case MOB_CHICKEN:
-                dropId = ITM_ARROW;
+                dropId = ((nextRand() & 2u) == 0) ? (uint8_t)ITM_CHICKEN_RAW : (uint8_t)ITM_ARROW;
+                dropCnt = 1;
                 break;
             case MOB_ZOMBIE:
                 Achievements::unlock(ACH_MONSTER_HUNTER);
-                dropId = ITM_COAL;
+                dropId = ITM_ROTTEN_FLESH;
+                dropCnt = (uint8_t)(1 + (nextRand() & 1u));
                 break;
             case MOB_PIGMAN:
                 Achievements::unlock(ACH_MONSTER_HUNTER);
@@ -300,6 +302,7 @@ void MobManager::tick(World& world, Player& player, Inventory* inv) {
 
         if (m.hurtTimer > 0) m.hurtTimer--;
         if (m.attackCd > 0)  m.attackCd--;
+        if (m.fleeTimer > 0) m.fleeTimer--;
 
         // Despawn if > 26 blocks from player or fallen out of world (NEVER despawn a tamed Dog!)
         const int distX = fx::floorToInt(m.x - player.x);
@@ -511,8 +514,21 @@ void MobManager::tick(World& world, Player& player, Inventory* inv) {
             }
         } else {
             if (m.fuseTimer > 0) m.fuseTimer = 0;
-            // Passive / wandering AI
-            if (m.aiTimer == 0) {
+            // Passive / wandering AI (panicked sprint away from player when hit!)
+            if (m.fleeTimer > 0) {
+                if ((m.fleeTimer & 7u) == 0) {
+                    const fx::fx32 fx = m.x - player.x, fz = m.z - player.z;
+                    const int afx = fx::abs(fx), afz = fx::abs(fz);
+                    const int fMax = (afx > afz) ? afx : afz;
+                    if (fMax > 64) {
+                        m.yawBrads = (afx > afz) ? (fx > 0 ? fx::degToBrads(90) : fx::degToBrads(270))
+                                                 : (fz > 0 ? fx::degToBrads(180) : 0);
+                        m.vx = (fx * 420) / fMax;
+                        m.vz = (fz * 420) / fMax;
+                    }
+                }
+                moving = true;
+            } else if (m.aiTimer == 0) {
                 m.aiTimer = (uint8_t)(25 + (nextRand() % 55u));
                 if (d2 < 14 * 14 && (nextRand() % 5u) == 0) Sfx::mobSay(m.type);
                 if ((nextRand() % 3u) == 0) {
@@ -609,6 +625,9 @@ uint8_t MobManager::tryAttack(fx::fx32 eyeX, fx::fx32 eyeY, fx::fx32 eyeZ,
     m.vz = (dirZ * kb) >> 12;
     Sfx::mobHurt(m.type);
     if (m.type == MOB_PIGMAN || m.type == MOB_SENTINEL) m.hostile = true;
+    else if (!m.hostile && (m.type == MOB_PIG || m.type == MOB_SHEEP || m.type == MOB_COW || m.type == MOB_CHICKEN)) {
+        m.fleeTimer = 60;   // panic sprint for 3 seconds when struck!
+    }
     // Aggro nearby Stone Sentinel if the player attacks a Village Settler!
     if (m.type == MOB_SETTLER) {
         for (int j = 0; j < MAX_MOBS; j++) {
@@ -646,8 +665,8 @@ bool MobManager::tryInteractMob(fx::fx32 eyeX, fx::fx32 eyeY, fx::fx32 eyeZ,
         const fx::fx32 pz = eyeZ + ((dirZ * step) >> 2);
         for (int i = 0; i < MAX_MOBS; i++) {
             const Mob& m = s_mobs[i];
-            if (!m.active || (m.type != MOB_SETTLER && m.type != MOB_DOG)) continue;
-            const fx::fx32 maxH = (m.type == MOB_DOG) ? 4400 : 7600;
+            if (!m.active || (m.type != MOB_SETTLER && m.type != MOB_DOG && m.type != MOB_SHEEP)) continue;
+            const fx::fx32 maxH = (m.type == MOB_DOG || m.type == MOB_SHEEP) ? 4400 : 7600;
             if (fx::abs(px - m.x) <= 2400 && fx::abs(pz - m.z) <= 2400 &&
                 py >= m.y - 400 && py <= m.y + maxH) {
                 bestIdx = i;
@@ -659,14 +678,35 @@ bool MobManager::tryInteractMob(fx::fx32 eyeX, fx::fx32 eyeY, fx::fx32 eyeZ,
     if (bestIdx < 0) return false;
 
     Mob& m = s_mobs[bestIdx];
+    ItemStack& held = inv.slot(selectedSlot);
+
+    // Shearing Sheep with Shears!
+    if (m.type == MOB_SHEEP) {
+        if (held.empty() || held.id != ITM_SHEARS) return false;
+        const uint8_t woolCnt = (uint8_t)(1 + (nextRand() % 3u));
+        ItemStack st = { BLK_WOOL, woolCnt, 0, 0 };
+        DropManager::spawn(m.x, m.y + 2400, m.z, st, false);
+        if (inv.damageItem(selectedSlot, 1)) Sfx::toolBreak();
+        m.vy = 950;
+        player.addXp(10);
+        Sfx::mobSay(MOB_SHEEP);
+        outIcon = BLK_WOOL;
+        if (outTitle) snprintf(outTitle, (size_t)titleCap, "SHEARED SHEEP!");
+        if (outLine1) snprintf(outLine1, (size_t)line1Cap, "Collected %d Wool cleanly with", (int)woolCnt);
+        if (outLine2) snprintf(outLine2, (size_t)line2Cap, "Shears without harming the sheep!");
+        return true;
+    }
+
     const fx::fx32 dx = eyeX - m.x, dz = eyeZ - m.z;
     m.yawBrads = (fx::abs(dx) > fx::abs(dz)) ? (dx > 0 ? fx::degToBrads(90) : fx::degToBrads(270))
                                              : (dz > 0 ? fx::degToBrads(180) : 0);
 
-    ItemStack& held = inv.slot(selectedSlot);
-
     if (m.type == MOB_DOG) {
-        const bool holdingMeat = !held.empty() && (held.id == ITM_PORK_RAW || held.id == ITM_PORK_COOKED);
+        const bool holdingMeat = !held.empty() &&
+            (held.id == ITM_PORK_RAW || held.id == ITM_PORK_COOKED ||
+             held.id == ITM_BEEF_RAW || held.id == ITM_STEAK ||
+             held.id == ITM_CHICKEN_RAW || held.id == ITM_CHICKEN_COOKED ||
+             held.id == ITM_ROTTEN_FLESH);
         const bool holdingBone = !held.empty() && (held.id == ITM_BONE);
         if (!m.tamed) {
             if (holdingBone || holdingMeat) {
@@ -932,6 +972,9 @@ void MobManager::drawAll(const World& world) {
                       36, 16, 46, 32,   28, 16, 36, 32,   36, 16, 46, 32, cTop, cFront, cSide);
             drawUvBox(-1050, 2300, -3400, 1050, 4100, -1700,
                       8, 8, 16, 16,     0, 8, 8, 16,      8, 0, 16, 8,    cTop, cFront, cSide);
+            // Protruding 3D Pig Snout!
+            drawUvBox(-540, 2550, -3720, 540, 3180, -3380,
+                      17, 17, 21, 20,   16, 17, 17, 20,   17, 16, 21, 17, cTop, cFront, cSide);
             const v16 ls = (v16)(legSwing >> 3);
             drawUvBox(-1100, 0, (v16)(-1800 + ls), -400, 1450, (v16)(-1100 + ls), 4, 20, 8, 26, 0, 20, 4, 26, 4, 16, 8, 20, cTop, cFront, cSide);
             drawUvBox(  400, 0, (v16)(-1800 - ls), 1100, 1450, (v16)(-1100 - ls), 4, 20, 8, 26, 0, 20, 4, 26, 4, 16, 8, 20, cTop, cFront, cSide);
@@ -987,6 +1030,12 @@ void MobManager::drawAll(const World& world) {
             drawUvBox(-1000, 5600, -1000, 1000, 7500, 1000, 8, 8, 16, 16, 0, 8, 8, 16, 8, 0, 16, 8, cTop, cFront, cSide);
             drawUvBox(-1450, 4850, -2350, -980, 5350, 250, 44, 20, 46, 32, 40, 20, 42, 32, 44, 16, 46, 20, cTop, cFront, cSide);
             drawUvBox(  980, 4850, -2350, 1450, 5350, 250, 44, 20, 46, 32, 40, 20, 42, 32, 44, 16, 46, 20, cTop, cFront, cSide);
+            // Full-sized Wooden Bow held in Skeleton's aiming right hand!
+            glBindTexture(0, 0);
+            const u16 bowW = RGB15(18, 12, 6);
+            const u16 bowS = RGB15(26, 26, 26);
+            drawUvBox(-1340, 3950, -2780, -1100, 6250, -2520, 0,0,1,1, 0,0,1,1, 0,0,1,1, bowW, bowW, bowW);
+            drawUvBox(-1280, 4100, -2520, -1160, 6100, -2360, 0,0,1,1, 0,0,1,1, 0,0,1,1, bowS, bowS, bowS);
         } else if (m.type == MOB_SPIDER) {
             // Standard BlockCraftDS spider.png (64x32): wide abdomen, thorax, glowing 8-eye head & 8 splayed legs!
             drawUvBox(-1400, 1100,   600, 1400, 3000,  3100, 12, 12, 24, 20, 0, 12, 12, 20, 12, 0, 24, 12, cTop, cFront, cSide);
