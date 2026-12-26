@@ -1,5 +1,6 @@
 #include "world/WorldSave.h"
 #include "world/BlockEntities.h"
+#include "world/MobManager.h"
 #include "world/Chunk.h"
 #include "world/World.h"
 #include "player/Player.h"
@@ -58,6 +59,10 @@ namespace {
 
     void beFilePath(int slot, char* out, size_t cap) {
         snprintf(out, cap, "%s/worlds/w%d/be.dat", s_rootDir, slot);
+    }
+
+    void petsFilePath(int slot, char* out, size_t cap) {
+        snprintf(out, cap, "%s/worlds/w%d/pets.dat", s_rootDir, slot);
     }
 
     void chunkFilePath(int slot, int cx, int cz, uint8_t dim, char* out, size_t cap) {
@@ -222,8 +227,8 @@ bool WorldSave::saveLevel(int slot, const char* name, const World& world, const 
 
     char dir[64], path[64];
     slotDirPath(slot, dir, sizeof(dir));
-    ensureDir("mclceds");
-    ensureDir("mclceds/worlds");
+    ensureDir(s_rootDir);
+    ensureSubDir("worlds");
     ensureDir(dir);
     levelFilePath(slot, path, sizeof(path));
 
@@ -263,6 +268,9 @@ bool WorldSave::saveLevel(int slot, const char* name, const World& world, const 
     char bePath[64];
     beFilePath(slot, bePath, sizeof(bePath));
     BlockEntities::saveToFile(bePath);
+    char petsPath[64];
+    petsFilePath(slot, petsPath, sizeof(petsPath));
+    MobManager::saveTamedToFile(petsPath, world.dimension());
     return written == sizeof(d);
 }
 
@@ -312,6 +320,13 @@ bool WorldSave::loadLevel(int slot, WorldSlotMeta& outMeta, Player& player, Inve
     beFilePath(slot, bePath, sizeof(bePath));
     BlockEntities::loadFromFile(bePath);
     return true;
+}
+
+bool WorldSave::loadPets(int slot, uint8_t dimension) {
+    if (!s_fatReady || slot < 0 || slot >= MAX_SLOTS) return false;
+    char petsPath[64];
+    petsFilePath(slot, petsPath, sizeof(petsPath));
+    return MobManager::loadTamedFromFile(petsPath, dimension);
 }
 
 bool WorldSave::saveChunk(int slot, const Chunk& chunk, uint8_t dimension) {

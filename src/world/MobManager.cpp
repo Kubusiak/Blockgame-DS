@@ -786,6 +786,116 @@ void MobManager::damageArea(int cx, int cy, int cz, int radiusBlocks, int maxDam
     }
 }
 
+namespace {
+    constexpr uint32_t PETS_MAGIC = 0x31544550u;   // "PET1"
+    constexpr uint16_t PETS_VER   = 1;
+
+    struct SavedPetRec {
+        uint8_t  type;
+        uint8_t  health;
+        uint8_t  sitting;
+        uint8_t  dimension;
+        int32_t  x, y, z;
+        int16_t  yawBrads;
+        int16_t  reserved;
+    };
+
+    struct SavedPetsHeader {
+        uint32_t magic;
+        uint16_t version;
+        uint16_t count;
+    };
+}
+
+bool MobManager::saveTamedToFile(const char* path, uint8_t currentDim) {
+    if (!path || !path[0]) return false;
+
+    SavedPetRec out[MAX_MOBS * 2];
+    int outCount = 0;
+
+    // Preserve any tamed animals saved in other dimensions (e.g. Dogs waiting in Overworld while visiting Ember Realm!)
+    FILE* rf = fopen(path, "rb");
+    if (rf) {
+        SavedPetsHeader hdr;
+        if (fread(&hdr, 1, sizeof(hdr), rf) == sizeof(hdr) &&
+            hdr.magic == PETS_MAGIC && hdr.version == PETS_VER && hdr.count <= MAX_MOBS * 2) {
+            for (int i = 0; i < (int)hdr.count; i++) {
+                SavedPetRec rec;
+                if (fread(&rec, 1, sizeof(rec), rf) != sizeof(rec)) break;
+                if (rec.dimension != currentDim && outCount < MAX_MOBS * 2) {
+                    out[outCount++] = rec;
+                }
+            }
+        }
+        fclose(rf);
+    }
+
+    // Append all currently active tamed animals in the current dimension
+    for (int i = 0; i < MAX_MOBS && outCount < MAX_MOBS * 2; i++) {
+        const Mob& m = s_mobs[i];
+        if (!m.active || !m.tamed) continue;
+        SavedPetRec& r = out[outCount++];
+        r.type      = (uint8_t)m.type;
+        r.health    = (uint8_t)fx::clamp((int)m.health, 1, 20);
+        r.sitting   = m.sitting ? 1 : 0;
+        r.dimension = currentDim;
+        r.x         = m.x;
+        r.y         = m.y;
+        r.z         = m.z;
+        r.yawBrads  = m.yawBrads;
+        r.reserved  = 0;
+    }
+
+    FILE* wf = fopen(path, "wb");
+    if (!wf) return false;
+    SavedPetsHeader hdr = { PETS_MAGIC, PETS_VER, (uint16_t)outCount };
+    const bool okHdr = (fwrite(&hdr, 1, sizeof(hdr), wf) == sizeof(hdr));
+    const bool okRec = (outCount == 0) || (fwrite(out, sizeof(SavedPetRec), (size_t)outCount, wf) == (size_t)outCount);
+    fclose(wf);
+    return okHdr && okRec;
+}
+
+bool MobManager::loadTamedFromFile(const char* path, uint8_t currentDim) {
+    if (!path || !path[0]) return false;
+    FILE* f = fopen(path, "rb");
+    if (!f) return false;
+
+    SavedPetsHeader hdr;
+    if (fread(&hdr, 1, sizeof(hdr), f) != sizeof(hdr) ||
+        hdr.magic != PETS_MAGIC || hdr.version != PETS_VER || hdr.count > MAX_MOBS * 2) {
+        fclose(f);
+        return false;
+    }
+
+    for (int i = 0; i < (int)hdr.count; i++) {
+        SavedPetRec rec;
+        if (fread(&rec, 1, sizeof(rec), f) != sizeof(rec)) break;
+        if (rec.dimension != currentDim || rec.type >= MOB_COUNT) continue;
+
+        int slot = -1;
+        for (int s = 0; s < MAX_MOBS; s++) {
+            if (!s_mobs[s].active) { slot = s; break; }
+        }
+        if (slot < 0) break;
+
+        Mob& m = s_mobs[slot];
+        m = Mob{};
+        m.active   = true;
+        m.type     = (MobType)rec.type;
+        m.x        = rec.x;
+        m.y        = rec.y;
+        m.z        = rec.z;
+        m.yawBrads = rec.yawBrads;
+        m.health   = (int8_t)fx::clamp((int)rec.health, 1, 20);
+        m.tamed    = true;
+        m.sitting  = (rec.sitting != 0);
+        m.hostile  = false;
+        m.onGround = true;
+    }
+    fclose(f);
+    return true;
+}
+
 void MobManager::drawAll(const World& world) {
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_FOG | POLY_ID(32));
 

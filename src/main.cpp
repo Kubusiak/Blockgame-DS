@@ -100,6 +100,7 @@ namespace {
         MobManager::clear();
         DropManager::clear();
         g_world.setDimension(targetDim);
+        if (g_activeSaveSlot >= 0) WorldSave::loadPets(g_activeSaveSlot, targetDim);
         g_world.clearPool();
         g_portalTransfer = true;
         g_portalStayTicks = 0;
@@ -188,6 +189,7 @@ namespace {
         g_portalStayTicks = 0;
         g_portalCooldown = 0;
         MobManager::clear();
+        WorldSave::loadPets(slot, meta.dimension);
         ProjectileManager::clear();
         DropManager::clear();
         g_activeSaveSlot = slot;
@@ -416,6 +418,7 @@ int main() {
                         g_world.setDimension(0);
                         g_world.clearPool();
                         MobManager::clear();
+                        if (g_activeSaveSlot >= 0) WorldSave::loadPets(g_activeSaveSlot, 0);
                         DropManager::clear();
                         MusicPlayer::setContext(MusicPlayer::CTX_OVERWORLD);
                         UiScreens::showLoading("Respawning");
@@ -430,7 +433,11 @@ int main() {
                     }
                 } else if (dAct == DA_TITLE_SCREEN) {
                     // Respawn cleanly before saving so reopening the world starts alive at spawn!
-                    if (g_world.dimension() != 0) g_world.setDimension(0);
+                    if (g_world.dimension() != 0) {
+                        g_world.setDimension(0);
+                        MobManager::clear();
+                        if (g_activeSaveSlot >= 0) WorldSave::loadPets(g_activeSaveSlot, 0);
+                    }
                     int sx = 0, sy = 50, sz = 0;
                     if (g_player.hasBedSpawn) {
                         sx = g_player.bedSpawnX; sy = g_player.bedSpawnY; sz = g_player.bedSpawnZ;

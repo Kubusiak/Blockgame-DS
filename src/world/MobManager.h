@@ -75,6 +75,10 @@ namespace MobManager {
     // Explosion area damage for TNT
     void damageArea(int cx, int cy, int cz, int radiusBlocks, int maxDamage);
 
+    // Persistent SD card save/load for all tamed animals (Dogs, etc.), dimension-aware!
+    bool saveTamedToFile(const char* path, uint8_t currentDim);
+    bool loadTamedFromFile(const char* path, uint8_t currentDim);
+
     int activeCount();
 }
 

@@ -52,6 +52,9 @@ namespace WorldSave {
     // Saves/loads a single 8x128x8 chunk using RLE compression (returns false if chunk not saved on disk).
     bool saveChunk(int slot, const Chunk& chunk, uint8_t dimension = 0);
     bool loadChunk(int slot, Chunk& chunk, uint8_t dimension = 0);
+
+    // Loads saved tamed animals (Dogs, etc.) for a world slot & dimension into MobManager.
+    bool loadPets(int slot, uint8_t dimension = 0);
 }
 
 #endif
