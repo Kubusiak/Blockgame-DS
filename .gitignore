@@ -1,0 +1,12 @@
+build/
+*.nds
+*.elf
+*.map
+*.o
+*.d
+*.sav
+*.bin
+!nitrofiles/gfx/*.bin
+!nitrofiles/gfx/skins/*.bin
+.DS_Store
+Thumbs.db
