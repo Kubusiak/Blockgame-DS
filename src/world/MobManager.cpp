@@ -52,7 +52,7 @@ namespace {
         glEnd();
     }
 
-    // Draws a textured voxel box using exact Minecraft skin UV rectangles (front = -Z facing forward!)
+    // Draws a textured voxel box using exact BlockCraftDS skin UV rectangles (front = -Z facing forward!)
     void drawUvBox(v16 x0, v16 y0, v16 z0, v16 x1, v16 y1, v16 z1,
                    int fU0, int fV0, int fU1, int fV1,
                    int sU0, int sV0, int sU1, int sV1,
@@ -948,7 +948,7 @@ void MobManager::drawAll(const World& world) {
             drawUvBox(-1100, 0, (v16)( 1100 - ls), -400, 1450, (v16)( 1800 - ls), 4, 20, 8, 32, 0, 20, 4, 32, 4, 52, 8, 56, cTop, cFront, cSide);
             drawUvBox(  400, 0, (v16)( 1100 + ls), 1100, 1450, (v16)( 1800 + ls), 4, 20, 8, 32, 0, 20, 4, 32, 4, 52, 8, 56, cTop, cFront, cSide);
         } else if (m.type == MOB_COW) {
-            // Standard Minecraft cow.png (64x32): head (6,6..14,14), horns, broad body (28,14..40,32), 4 tall legs
+            // Standard BlockCraftDS cow.png (64x32): head (6,6..14,14), horns, broad body (28,14..40,32), 4 tall legs
             drawUvBox(-1550, 2000, -2400, 1550, 4600, 2400,
                       28, 14, 40, 32,   18, 14, 28, 32,   28, 14, 40, 32, cTop, cFront, cSide);
             drawUvBox(-1050, 3200, -3900, 1050, 5200, -2200,
@@ -962,7 +962,7 @@ void MobManager::drawAll(const World& world) {
             drawUvBox(-1300, 0, (v16)( 1300 - ls), -500, 2050, (v16)( 2100 - ls), 4, 20, 8, 32, 0, 20, 4, 32, 4, 16, 8, 20, cTop, cFront, cSide);
             drawUvBox(  500, 0, (v16)( 1300 + ls), 1300, 2050, (v16)( 2100 + ls), 4, 20, 8, 32, 0, 20, 4, 32, 4, 16, 8, 20, cTop, cFront, cSide);
         } else if (m.type == MOB_CHICKEN) {
-            // Standard Minecraft chicken.png (64x32): plump body, head, beak, red wattle, 2 flapping wings, 2 orange legs
+            // Standard BlockCraftDS chicken.png (64x32): plump body, head, beak, red wattle, 2 flapping wings, 2 orange legs
             drawUvBox(-850, 900, -1100, 850, 2100, 1100,
                       8, 17, 14, 25,    0, 17, 8, 25,     8, 17, 14, 25,  cTop, cFront, cSide);
             drawUvBox(-550, 1900, -1650, 550, 3150, -750,
@@ -979,7 +979,7 @@ void MobManager::drawAll(const World& world) {
             drawUvBox(-500, 0, (v16)(-200 + ls), -180, 950, (v16)(200 + ls), 26, 0, 32, 5, 26, 0, 32, 5, 26, 0, 32, 5, cTop, cFront, cSide);
             drawUvBox( 180, 0, (v16)(-200 - ls),  500, 950, (v16)(200 - ls), 26, 0, 32, 5, 26, 0, 32, 5, 26, 0, 32, 5, cTop, cFront, cSide);
         } else if (m.type == MOB_SKELETON) {
-            // Standard Minecraft skeleton.png (64x32): slender bone limbs + ribcage + skull + raised archer arms
+            // Standard BlockCraftDS skeleton.png (64x32): slender bone limbs + ribcage + skull + raised archer arms
             const v16 ls = (v16)(legSwing >> 3);
             drawUvBox(-720, 0, (v16)(-260 + ls), -240, 2900, (v16)(260 + ls), 4, 20, 6, 32, 0, 20, 2, 32, 4, 16, 6, 20, cTop, cFront, cSide);
             drawUvBox( 240, 0, (v16)(-260 - ls),  720, 2900, (v16)(260 - ls), 4, 20, 6, 32, 0, 20, 2, 32, 4, 16, 6, 20, cTop, cFront, cSide);
@@ -988,7 +988,7 @@ void MobManager::drawAll(const World& world) {
             drawUvBox(-1450, 4850, -2350, -980, 5350, 250, 44, 20, 46, 32, 40, 20, 42, 32, 44, 16, 46, 20, cTop, cFront, cSide);
             drawUvBox(  980, 4850, -2350, 1450, 5350, 250, 44, 20, 46, 32, 40, 20, 42, 32, 44, 16, 46, 20, cTop, cFront, cSide);
         } else if (m.type == MOB_SPIDER) {
-            // Standard Minecraft spider.png (64x32): wide abdomen, thorax, glowing 8-eye head & 8 splayed legs!
+            // Standard BlockCraftDS spider.png (64x32): wide abdomen, thorax, glowing 8-eye head & 8 splayed legs!
             drawUvBox(-1400, 1100,   600, 1400, 3000,  3100, 12, 12, 24, 20, 0, 12, 12, 20, 12, 0, 24, 12, cTop, cFront, cSide);
             drawUvBox(-900,  1150,  -900,  900, 2550,   650,  6,  6, 12, 12, 0,  6,  6, 12,  6, 0, 12,  6, cTop, cFront, cSide);
             drawUvBox(-1050, 1100, -2650, 1050, 2900,  -850, 40, 12, 48, 20, 32, 12, 40, 20, 40, 4, 48, 12, cTop, cFront, cSide);

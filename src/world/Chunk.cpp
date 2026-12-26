@@ -370,7 +370,7 @@ namespace {
             r = fx::maxVal(3, r - 1);
             b = fx::minVal(31, b + 2);
         }
-        // Auto-tint grayscale grass/leaves when a Minecraft-style grayscale terrain.png is loaded from SD!
+        // Auto-tint grayscale grass/leaves when a voxel-style grayscale terrain.png is loaded from SD!
         if (Atlas::isGrayscaleFoliage() && Atlas::isGrassTintTile(tile)) {
             r = (r * 19) >> 5;
             g = (g * 30) >> 5;
@@ -727,7 +727,7 @@ bool Chunk::rebuildNextDirtySection(const World& world, int minSec, int maxSec, 
             bool hasTop = false;
 
             const v16 vyBot  = (v16)((ly - 4) << 12);
-            const v16 vySurf = (v16)(((ly - 4) << 12) + 3584);   // 7/8 block (0.875) authentic Minecraft water surface
+            const v16 vySurf = (v16)(((ly - 4) << 12) + 3584);   // 7/8 block (0.875) authentic BlockCraftDS water surface
 
             for (int lz = 0; lz < D; lz++) {
                 for (int lx = 0; lx < W; lx++) {

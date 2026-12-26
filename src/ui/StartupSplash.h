@@ -3,10 +3,10 @@
 
 #include <stdint.h>
 
-// Classic Mojang Studios boot splash screen (top: compressed original Mojang logo,
-// bottom: legal disclaimer & credits rendered in Minecraft pixel font).
+// Classic BlockCraftDS Studios boot splash screen (top: compressed built-in CC0 logo,
+// bottom: legal disclaimer & credits rendered in BlockCraftDS pixel font).
 namespace StartupSplash {
-    // Draws the Mojang logo on the top screen and the Minecraft-font disclaimer on the bottom screen.
+    // Draws the BlockCraftDS logo on the top screen and the BlockCraftDS-font disclaimer on the bottom screen.
     // Returns the start tick (from Profiler::nowTicks()) so background init can overlap the splash!
     uint32_t show(bool nitroOk);
 

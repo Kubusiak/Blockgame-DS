@@ -87,14 +87,14 @@ namespace {
         FILE* f = fopen(p, "wb");
         if (!f) return;
         static const char MSG[] =
-            "Blockgame DS - SD Card Folder Structure\r\n"
+            "BlockCraftDS - SD Card Folder Structure\r\n"
             "=======================================\r\n\r\n"
             "/Blockgame/worlds/    - Unlimited saved worlds (w0, w1, w2, ...)\r\n"
-            "/Blockgame/textures/  - Unzip any Minecraft 26.4 / 1.13..1.21 Resource Pack here!\r\n"
-            "                        (e.g. /Blockgame/textures/assets/minecraft/textures/block/...)\r\n"
+            "/Blockgame/textures/  - Unzip any 26.4 / 1.13..1.21 Resource Pack here!\r\n"
+            "                        (e.g. /Blockgame/textures/assets/<pack>/textures/block/...)\r\n"
             "                        OR drop a named pack folder inside /Blockgame/textures/\r\n"
             "                        OR drop classic terrain.png, items.png, pig.png, etc.\r\n"
-            "/Blockgame/skins/     - Drop Minecraft player skins (.png, 64x64 or 64x32)\r\n"
+            "/Blockgame/skins/     - Drop custom player skins (.png, 64x64 or 64x32)\r\n"
             "                        They appear automatically in the Skins menu!\r\n"
             "/Blockgame/music/     - Custom .mus tracks (menu1..2, calm1..4)\r\n"
             "/Blockgame/sfx/       - Custom sfx.pak override\r\n"

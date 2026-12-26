@@ -81,7 +81,7 @@ namespace {
         return (u16)(0x8000 | r | (g << 5) | (b << 10));
     }
 
-    // --- Minecraft 1.6..1.21 / 26.4 / Bedrock Resource Pack Atlas Compositor ---
+    // --- 26.4 / 1.13..1.21 / classic Resource Pack Atlas Compositor ---
     // Unpacks individual block/*.png, item/*.png, entity/*.png into our 256x256 DS atlas at boot (0 extra permanent RAM!)
     enum TileFx : uint8_t {
         FX_NONE       = 0,
@@ -464,7 +464,7 @@ bool Atlas::init() {
     const bool okT = loadSheetWithSdOverride("terrain", 256, 256, s_terrainPx, s_terrainPal, true, &s_grayscaleFoliage);
     const bool okI = loadSheetWithSdOverride("items",   256, 256, s_itemsPx,   s_itemsPal,   true);
 
-    // If an unpacked Minecraft 1.6..1.21 / 26.4 / Bedrock resource pack exists in /Blockgame/textures/, composite it!
+    // If an unpacked 26.4 / 1.13..1.21 / classic resource pack exists in /Blockgame/textures/, composite it!
     char packRoot[128] = "";
     const bool hasPack = PngLoader::findResourcePackRoot(packRoot, sizeof(packRoot));
     if (hasPack) {
@@ -637,7 +637,7 @@ void Atlas::drawItemIcon(u16* fb, int dstX, int dstY, int sizePx, uint8_t itemId
         return;
     }
 
-    // Authentic Minecraft isometric 3D block preview sampled directly from original Mojang terrain.png!
+    // Authentic BlockCraftDS isometric 3D block preview sampled directly from built-in CC0 terrain.png!
     // Top face = 100% brightness | Left face = 80% | Right face = 62%
     const int hw = (sizePx >= 22) ? 10 : ((sizePx >= 16) ? 7 : (sizePx * 5 / 12));
     const int hh = hw / 2;          // 5 for 24px, 3 for 16px

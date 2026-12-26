@@ -84,7 +84,7 @@ bool Player::applyDamage(int amount, bool bypassArmor, Inventory* inv, DeathCaus
     lastDeathCause = cause;
     int dmg = amount;
     if (!bypassArmor && armor > 0) {
-        // Authentic Minecraft armor formula: 4% reduction per armor point (up to 80% at 20 pts)
+        // Authentic BlockCraftDS armor formula: 4% reduction per armor point (up to 80% at 20 pts)
         const int keepPct = 100 - armor * 4;
         dmg = (dmg * keepPct + 50) / 100;
         if (dmg < 1) dmg = 1;
@@ -306,7 +306,7 @@ void Player::tick(const World& world, const PlayerInput& in, Inventory* inv) {
         if (vy < -600) vy = -600;
         if (in.jumpHeld) vy = inLava ? 480 : 720;   // swim upward
     } else {
-        vy -= 328;   // ~0.08 blocks/tick^2 (Minecraft gravity)
+        vy -= 328;   // ~0.08 blocks/tick^2 (BlockCraftDS gravity)
         if (vy < -4800) vy = -4800;
         if ((in.jumpHeld || autoHop) && onGround) {
             vy = 1720;   // ~0.42 blocks/tick (clears 1.25 blocks)
@@ -332,7 +332,7 @@ void Player::tick(const World& world, const PlayerInput& in, Inventory* inv) {
             onGround = true;
             if (flying) flying = false;
             y = fx::fromInt(fx::floorToInt(ny) + 1);
-            // Authentic Minecraft fall damage: > 3 blocks deals (fallBlocks - 3) half-hearts!
+            // Authentic BlockCraftDS fall damage: > 3 blocks deals (fallBlocks - 3) half-hearts!
             if (m_falling && !creative && !inWater) {
                 const int fallBlocks = (m_fallStartY - y) >> 12;
                 if (fallBlocks > 3) {

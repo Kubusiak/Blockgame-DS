@@ -96,7 +96,7 @@ void DropManager::spawn(fx::fx32 x, fx::fx32 y, fx::fx32 z, const ItemStack& sta
         d.vz = (dirZ * 920) >> 12;
         d.pickupDelay = 25;   // 1.25 s before you can re-grab what you threw
     } else {
-        // Authentic gentle Minecraft pop-out hop with slight random horizontal scatter
+        // Authentic gentle BlockCraftDS pop-out hop with slight random horizontal scatter
         const int rx = (int)(nextRand() & 511u) - 256;
         const int rz = (int)(nextRand() & 511u) - 256;
         d.vx = rx;
@@ -205,7 +205,7 @@ void DropManager::drawAll(const World& world) {
         const int blkL   = world.getBlockLight(gx, gy, gz);
         const int shade  = 9 + ((fx::maxVal(effSky, blkL) * 22) / 15);
 
-        // Classic Minecraft gentle vertical bob + steady Y spin
+        // Classic BlockCraftDS gentle vertical bob + steady Y spin
         const int phase = (int)(((uint32_t)d.age * 420u + (uint32_t)i * 4096u) & 0x7FFFu);
         const fx::fx32 bob = 700 + ((sinLerp((s16)phase) * 320) >> 12);
         const s16 rotY = (s16)(((uint32_t)d.age * 280u + (uint32_t)i * 2048u) & 0x7FFFu);
@@ -216,7 +216,7 @@ void DropManager::drawAll(const World& world) {
 
         const ItemInfo& inf = Blocks::info(d.stack.id);
         if (Atlas::isCubeBlock(d.stack.id)) {
-            // Spinning 3D mini-cube (0.28 blocks wide) using original Mojang terrain.png!
+            // Spinning 3D mini-cube (0.28 blocks wide) using built-in CC0 terrain.png!
             glBindTexture(0, Atlas::textureId());
             glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_FOG | POLY_ID(35));
 

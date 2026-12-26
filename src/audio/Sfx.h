@@ -3,8 +3,8 @@
 
 #include <stdint.h>
 
-// Original Minecraft 8-bit signed PCM sound effects loaded once from nitro:/sfx/sfx.pak (~88 KB RAM).
-// Played non-blocking on Nintendo DS ARM7 hardware channels alongside streaming C418 music.
+// Original BlockCraftDS 8-bit signed PCM sound effects loaded once from nitro:/sfx/sfx.pak (~88 KB RAM).
+// Played non-blocking on Nintendo DS ARM7 hardware channels alongside streaming CC0 music.
 namespace Sfx {
     void init(bool nitroOk);
     void setEnabled(bool enabled);

@@ -256,8 +256,8 @@ void TitlePanorama::renderFrame(int scrollX, int animTick, const char* splashTex
         renderSkyBackdrop(dst, scrollX, s_isNight);
     }
 
-    // 2. Bold outlined BLOCKGAME title (placeholder until custom logo is supplied)
-    drawOutlinedCentered(dst, "BLOCKGAME", 128, 36, 0xEAECEF, 3);
+    // 2. Bold outlined BLOCKCRAFTDS title (placeholder until custom logo is supplied)
+    drawOutlinedCentered(dst, "BLOCKCRAFTDS", 128, 36, 0xEAECEF, 3);
     drawOutlinedCentered(dst, "BY KUBUSIAK", 128, 68, 0x98F098, 1);
 
     // 3. Pulsing yellow Splash Text

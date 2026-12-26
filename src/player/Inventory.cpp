@@ -8,7 +8,7 @@ void Inventory::clear() {
 
 void Inventory::populateStarterKit(bool creative) {
     (void)creative;
-    // Authentic Minecraft LCE: both Survival and Creative start with an empty inventory.
+    // Authentic BlockCraftDS: both Survival and Creative start with an empty inventory.
     // In Creative mode, open the Inv tab to pick any block/item from the Creative catalog!
     clear();
 }

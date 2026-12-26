@@ -124,7 +124,7 @@ void World::tickLiquids() {
         }
     }
 
-    if ((++s_liqTickDiv & 3u) != 0) return;   // 5 Hz authentic Minecraft water flow rate
+    if ((++s_liqTickDiv & 3u) != 0) return;   // 5 Hz authentic BlockCraftDS water flow rate
     int budget = 8;
     while (s_liqHead != s_liqTail && budget-- > 0) {
         const LiqNode n = s_liqQ[s_liqHead];

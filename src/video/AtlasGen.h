@@ -4,7 +4,7 @@
 #include <nds.h>
 #include <stdint.h>
 
-// Original compressed Mojang texture sheets loaded from NitroFS (grit 8-bit indexed + palette):
+// Built-in CC0 texture sheets loaded from NitroFS (grit 8-bit indexed + palette):
 //   - terrain.img.bin (256x256, 64 KB) -> VRAM Bank A (0..64 KB)
 //   - items.img.bin   (256x256, 64 KB) -> VRAM Bank A (64..128 KB)
 //   - char.img.bin    (64x64,    4 KB) -> VRAM Bank D
@@ -73,7 +73,7 @@ namespace Atlas {
         T_PORTAL         = 12 * 16 + 1,   // purple swirl / wool tile tinted vibrant portal violet
         T_WATER          = 12 * 16 + 13,
         T_LAVA           = 14 * 16 + 13,
-        T_DESTROY_0      = 15 * 16 + 0,   // 10 original Mojang block break crack stages (15*16 + 0..9)
+        T_DESTROY_0      = 15 * 16 + 0,   // 10 built-in CC0 block break crack stages (15*16 + 0..9)
 
         // --- items.png (ITEMS_SHEET | (row * 16 + col)) ---
         T_HELM_IRON      = ITEMS_SHEET | (0 * 16 + 2),
@@ -140,23 +140,23 @@ namespace Atlas {
     bool init();
     bool loadPlayerSkin(int skinId);   // replaces char texture in-place in VRAM Bank D (0 extra VRAM!)
     int  textureId();                  // terrain.png GL texture ID
-    int  waterTextureId();             // dedicated 16x16 repeating original Mojang water texture ID
+    int  waterTextureId();             // dedicated 16x16 repeating built-in CC0 water texture ID
     int  sandTextureId();              // dedicated 16x16 repeating sand texture ID for greedy ocean floor!
     int  itemsTextureId();             // items.png GL texture ID
     int  charTextureId();              // active player TU5 skin (64x64) GL texture ID
     int  mobTextureId(uint8_t mobType);// 0=pig, 1=sheep, 2=zombie, 3=pigzombie
-    bool isGrayscaleFoliage();         // true if loaded terrain.png uses grayscale Minecraft grass/leaves
+    bool isGrayscaleFoliage();         // true if loaded terrain.png uses grayscale BlockCraftDS grass/leaves
 
     inline bool isItemsTile(uint16_t tileId) { return (tileId & ITEMS_SHEET) != 0; }
     inline bool isGrassTintTile(uint16_t tileId) { return tileId == T_GRASS_TOP || tileId == T_LEAVES || tileId == T_TALL_GRASS; }
 
-    // Draw a 16x16 original Mojang tile scaled to sizePx x sizePx into a 256-wide 16-bit framebuffer.
+    // Draw a 16x16 built-in CC0 tile scaled to sizePx x sizePx into a 256-wide 16-bit framebuffer.
     void drawTileIcon(u16* fb, int dstX, int dstY, int sizePx, uint16_t tileId);
 
     // Returns true for full 3D solid/cube blocks rendered as isometric cubes in UI and 3D world drops.
     bool isCubeBlock(uint8_t itemId);
 
-    // Draw an authentic Minecraft UI icon: isometric 3D textured cube for blocks, crisp 2D sprite for items/tools!
+    // Draw an authentic BlockCraftDS UI icon: isometric 3D textured cube for blocks, crisp 2D sprite for items/tools!
     void drawItemIcon(u16* fb, int dstX, int dstY, int sizePx, uint8_t itemId);
 }
 

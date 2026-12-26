@@ -1,7 +1,7 @@
-# Blockgame DS — CC0 Public Domain Asset Credits
+# BlockCraftDS — CC0 Public Domain Asset Credits
 
 All game engine source code (`src/`) was written from scratch in C++17 for the standard Nintendo DS (4 MB RAM, BlocksDS).
-Every external visual, sound, and music asset packed into `nitrofiles/` on branch `blockgame-cc0` is licensed under **CC0 1.0 Universal (Public Domain Dedication)**.
+Every external visual, sound, and music asset packed into `nitrofiles/` is licensed under **CC0 1.0 Universal (Public Domain Dedication)**.
 
 ## Textures (`nitrofiles/gfx/`)
 - **SimplePixel (16x16 Voxel Texture Pack)** by *starninjas* — **CC0 1.0**

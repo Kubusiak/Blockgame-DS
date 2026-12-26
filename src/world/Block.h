@@ -151,7 +151,7 @@ namespace Blocks {
     inline bool isUnbreakable(uint8_t id) { return (info(id).flags & BF_UNBREAKABLE) != 0; }
     inline bool isInteractable(uint8_t id){ return (info(id).flags & BF_INTERACT) != 0; }
 
-    // Authentic Minecraft Survival mining, tool & durability rules (zero floats, pure integer!)
+    // Authentic BlockCraftDS Survival mining, tool & durability rules (zero floats, pure integer!)
     uint16_t hardnessTenths(uint8_t blockId);   // 0=instant, 5=0.5s dirt, 15=1.5s stone, 30=3.0s ore, 500=50s obsidian
     ToolKind preferredTool(uint8_t blockId);
     uint8_t  requiredTier(uint8_t blockId);     // 0=any, 1=wood+, 2=stone+, 3=iron+, 4=diamond

@@ -11,7 +11,7 @@
 //   Bank B (128 KB) -> Top-screen transparent 16-bit BG3 HUD / LCE Prompts / F3 overlay
 //   Bank C (128 KB) -> Bottom-screen 16-bit 2D UI framebuffer (New 3DS / LCE)
 //   Bank I ( 16 KB) -> Bottom-screen 60 FPS hardware OAM sprites (selector, 360 deg map arrow, badges)
-//   Bank E ( 64 KB) -> Top-screen 60 FPS hardware OAM sprites (Minecraft Achievement Get! toasts)
+//   Bank E ( 64 KB) -> Top-screen 60 FPS hardware OAM sprites (BlockCraftDS Achievement Get! toasts)
 //   Bank H ( 32 KB) -> Reserved (future Sub BG ext / secondary layer)
 namespace VramLayout {
     inline void initAll() {

@@ -191,7 +191,7 @@ void Sfx::boomerFuse() {
 }
 
 void Sfx::itemPickup() {
-    // Crisp high-pitched Minecraft "pop" pickup sound using existing sfx.pak (0 extra RAM!)
+    // Crisp high-pitched BlockCraftDS "pop" pickup sound using existing sfx.pak (0 extra RAM!)
     playClip(C_CLICK, 108, 2800 + (jitter() >> 1));
 }
 

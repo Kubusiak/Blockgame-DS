@@ -228,7 +228,7 @@ void Renderer3D::drawSky(fx::fx32 camX, fx::fx32 camY, fx::fx32 camZ, int yawBra
 void Renderer3D::applyCamera(fx::fx32 eyeX, fx::fx32 eyeY, fx::fx32 eyeZ, int yawBrads, int pitchBrads, int hurtRollBrads) {
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
-    // Standard FPS camera with optional Minecraft hurt camera roll
+    // Standard FPS camera with optional BlockCraftDS hurt camera roll
     if (hurtRollBrads != 0) glRotateZi((s16)hurtRollBrads);
     glRotateXi((s16)pitchBrads);
     glRotateYi((s16)yawBrads);
@@ -268,7 +268,7 @@ void Renderer3D::drawBlockBreakCracks(int bx, int by, int bz, int stage0_9) {
     if (stage0_9 < 0) return;
     if (stage0_9 > 9) stage0_9 = 9;
 
-    // Original Mojang 10-stage mining cracks in terrain.png row 15, cols 0..9 (0 extra VRAM!)
+    // built-in CC0 10-stage mining cracks in terrain.png row 15, cols 0..9 (0 extra VRAM!)
     glBindTexture(0, Atlas::textureId());
     glPolyFmt(POLY_ALPHA(22) | POLY_CULL_BACK | POLY_FOG | POLY_ID(61));
     glPushMatrix();
@@ -305,12 +305,12 @@ void Renderer3D::drawBlockBreakCracks(int bx, int by, int bz, int stage0_9) {
 }
 
 void Renderer3D::drawFirstPersonHeld(uint8_t itemId, int swingTimer, int equipTimer, int walkBobPhase, int lightLevel15, int bowCharge) {
-    // Authentic Minecraft first-person hand / 3D block / tool / charging bow renderer in camera space
+    // Authentic BlockCraftDS first-person hand / 3D block / tool / charging bow renderer in camera space
     glMatrixMode(GL_MODELVIEW);
     glPushMatrix();
     glLoadIdentity();
 
-    // Natural figure-8 Minecraft walk bobbing (fixed-point sinLerp / cosLerp)
+    // Natural figure-8 BlockCraftDS walk bobbing (fixed-point sinLerp / cosLerp)
     const int bobX = (cosLerp((s16)walkBobPhase) * 42) >> 12;
     const int bobY = -fx::abs((sinLerp((s16)walkBobPhase) * 46) >> 12);
 
@@ -321,7 +321,7 @@ void Renderer3D::drawFirstPersonHeld(uint8_t itemId, int swingTimer, int equipTi
     const int bowPullZ = (itemId == ITM_BOW && bowCharge > 0) ? (bowCharge * 22) : 0;
     const int bowJitter = (itemId == ITM_BOW && bowCharge >= 16) ? (((bowCharge & 1) ? 28 : -28)) : 0;
 
-    // Authentic Minecraft swing curve: fast punch forward/left + wrist roll, smooth recovery
+    // Authentic BlockCraftDS swing curve: fast punch forward/left + wrist roll, smooth recovery
     // Approximation of sin(sqrt(p)*PI) & sin(p*p*PI) using integer LUT for swingTimer 10..1
     static const int16_t SWING_ARC[11] = { 0, 1280, 2480, 3420, 3980, 4096, 3780, 3120, 2180, 1140, 260 };
     static const int16_t SWING_ROT[11] = { 0,  420, 1200, 2240, 3260, 3920, 4096, 3600, 2500, 1200, 220 };
@@ -340,7 +340,7 @@ void Renderer3D::drawFirstPersonHeld(uint8_t itemId, int swingTimer, int equipTi
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(58));
 
     if (itemId == BLK_AIR) {
-        // Compact, authentic Minecraft-proportioned 3D Steve right arm using original Mojang char.png
+        // Compact, authentic BlockCraftDS-proportioned 3D Steve right arm using built-in CC0 char.png
         const int cTex = Atlas::charTextureId();
         glBindTexture(0, cTex >= 0 ? cTex : 0);
         glTranslate3f32(1520 + bobX + swingOffX, -1300 + bobY + equipDropY + swingOffY, -1920 + swingOffZ);
@@ -371,7 +371,7 @@ void Renderer3D::drawFirstPersonHeld(uint8_t itemId, int swingTimer, int equipTi
     } else if (Blocks::isPlaceable(itemId) && itemId != BLK_TORCH && itemId != BLK_RAIL &&
                itemId != BLK_LADDER && itemId != BLK_DOOR && itemId != BLK_BED &&
                itemId != BLK_TALL_GRASS && itemId != BLK_FLOWER_YELLOW && itemId != BLK_FLOWER_RED) {
-        // Textured 3D mini-block using original terrain.png at classic Minecraft 45-degree angle!
+        // Textured 3D mini-block using original terrain.png at classic BlockCraftDS 45-degree angle!
         glBindTexture(0, Atlas::textureId());
         glTranslate3f32(1420 + bobX + swingOffX, -1200 + bobY + equipDropY + swingOffY, -1880 + swingOffZ);
         glRotateYi((s16)(fx::degToBrads(45) + swingRotY));
@@ -399,7 +399,7 @@ void Renderer3D::drawFirstPersonHeld(uint8_t itemId, int swingTimer, int equipTi
         faceQuad(inf.tileSide, 25, -s, -s, s,  s, -s, s,  s, s, s,   -s, s, s);
         faceQuad(inf.tileSide, 21, -s, -s, -s, -s, -s, s, -s, s, s,  -s, s, -s);
     } else {
-        // Textured original Mojang tool / item / torch / charging bow from items.png or terrain.png
+        // Textured built-in CC0 tool / item / torch / charging bow from items.png or terrain.png
         const uint16_t tile = Blocks::info(itemId).tileSide;
         glBindTexture(0, Atlas::isItemsTile(tile) ? Atlas::itemsTextureId() : Atlas::textureId());
         glTranslate3f32(1380 + bobX + swingOffX + bowJitter, -1120 + bobY + equipDropY + swingOffY + (bowPullZ >> 2), -1840 + swingOffZ + bowPullZ);
@@ -413,7 +413,7 @@ void Renderer3D::drawFirstPersonHeld(uint8_t itemId, int swingTimer, int equipTi
         const int c = (itemId == BLK_TORCH) ? 31 : fx::clamp(shade, 7, 31);
         const v16 s = 460;
         const v16 thick = 28;
-        // Draw crisp front + subtle offset back layer to give authentic Minecraft item thickness
+        // Draw crisp front + subtle offset back layer to give authentic BlockCraftDS item thickness
         glColor(RGB15(c, c, c));
         glBegin(GL_QUADS);
         glTexCoord2t16(inttot16(u0), inttot16(v1)); glVertex3v16(-s, -s, thick);
@@ -460,7 +460,7 @@ void Renderer3D::drawUnderwaterOverlay(uint32_t worldTime) {
 }
 
 void Renderer3D::drawDeathOverlay(int deathTicks) {
-    // Classic Minecraft smooth crimson-red translucent screen tint on death (ramps up over ~0.4s!)
+    // Classic BlockCraftDS smooth crimson-red translucent screen tint on death (ramps up over ~0.4s!)
     const int alpha = fx::clamp(2 + deathTicks, 2, 15);
     glMatrixMode(GL_MODELVIEW);
     glPushMatrix();

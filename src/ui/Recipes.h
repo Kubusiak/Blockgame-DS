@@ -5,7 +5,7 @@
 #include "world/Block.h"
 #include "player/Inventory.h"
 
-// Official 7 Legacy Console Edition (LCE) Crafting Groups
+// Official 7 console-style Crafting Groups
 enum LceCraftGroup : uint8_t {
     CG_STRUCTURES = 0,
     CG_TOOLS,

@@ -143,7 +143,7 @@ namespace {
 
     // Crisp 16x16 icons for the Nintendo DS Edition Main Menu buttons (matching reference layout!)
     void drawGlobeIcon(u16* fb, int x0, int y0) {
-        // 14x14 pixelated Minecraft Earth globe (blue ocean, green continents, black outline)
+        // 14x14 pixelated BlockCraftDS Earth globe (blue ocean, green continents, black outline)
         static const char* const ART[14] = {
             "....kkkkkk....",
             "..kkbbggbbkk..",
@@ -542,7 +542,7 @@ namespace {
         return "Medium";
     }
 
-    // --- Shared MinecraftDS-style Options & Button Mapping Screen (Title + In-Game Pause!) ---
+    // --- Shared handheld-style Options & Button Mapping Screen (Title + In-Game Pause!) ---
     void drawOptionsScreen(const GameSettings& cfg) {
         LceStyle::fillRect(s_subBack, 0, 23, 256, 192, LceStyle::rgb15(0x282A2E));
 
@@ -1006,7 +1006,7 @@ namespace {
         presentSub(false);
     }
 
-    // Draws a 24x24 original Mojang icon + stack count + authentic green->yellow->red durability bar!
+    // Draws a 24x24 built-in CC0 icon + stack count + authentic green->yellow->red durability bar!
     void drawSlotItem(u16* fb, int sx, int sy, const ItemStack& st) {
         if (st.empty()) return;
         Atlas::drawItemIcon(fb, sx, sy, 24, st.id);
@@ -1018,7 +1018,7 @@ namespace {
             int barW = (int)((rem * 20u + maxD - 1u) / (uint32_t)maxD);
             if (barW < 1 && rem > 0) barW = 1;
             if (barW > 20) barW = 20;
-            u32 col = 0x3CE840;   // bright Minecraft green
+            u32 col = 0x3CE840;   // bright BlockCraftDS green
             if (rem * 4u < maxD)      col = 0xF03830;   // critical red
             else if (rem * 2u < maxD) col = 0xF4D030;   // worn yellow
             LceStyle::fillRect(fb, sx + 2, sy + 20, sx + 22, sy + 23, LceStyle::rgb15(0x101214));
@@ -1405,7 +1405,7 @@ namespace {
         s_invDirty = false;
     }
 
-    // --- TAB 3: LCE Pause & Settings Menu (with full MinecraftDS-style Options, Debug & Achievements!) ---
+    // --- TAB 3: LCE Pause & Settings Menu (with full handheld-style Options, Debug & Achievements!) ---
     void drawMenuTab(const Player& player, const GameSettings& cfg) {
         (void)player;
         (void)cfg;
@@ -1524,7 +1524,7 @@ namespace {
         s_invDirty = false;
     }
 
-    // --- TAB 6: Eaglercraft-style Debug Menu (live non-pausing bottom screen!) ---
+    // --- TAB 6: developer Debug Menu (live non-pausing bottom screen!) ---
     void drawDebugTab(const World& world, const Player& player, const GameSettings& cfg) {
         LceStyle::drawTopNavTabs(s_subBack, TAB_MENU);
         LceStyle::drawRaisedBox(s_subBack, 4, 26, 248, 162, 0x262932, 0x5E6474, 0x16181E);
@@ -1853,7 +1853,7 @@ TitleAction UiScreens::updateTitle(GameSettings& cfg, u32 keysDown, bool touchDo
         return TA_NONE;
     }
 
-    // MinecraftDS-style Options Hub & Sub-pages on Title Menu
+    // handheld-style Options Hub & Sub-pages on Title Menu
     if (s_titlePage == TP_OPTIONS) {
         bool changed = false;
         if (updateOptionsScreen(cfg, keysDown, touchDown, tx, ty, changed)) {
@@ -2568,7 +2568,7 @@ namespace {
         LceStyle::fillRect(s_subBack, 0, 25, 256, 26, LceStyle::rgb15(0x782020));
         Font::drawCentered(s_subBack, "YOU DIED!", 128, 9, 0xFF8888, 1, true);
 
-        // Two classic Minecraft stone-gray buttons: Respawn & Title Screen
+        // Two classic BlockCraftDS stone-gray buttons: Respawn & Title Screen
         auto drawStoneBtn = [&](int y, const char* label, bool sel) {
             const u32 fill = sel ? 0x8A92A0 : 0x72767E;
             const u32 hi   = sel ? 0xC6CEDC : 0xA2A6AE;

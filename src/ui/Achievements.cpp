@@ -132,7 +132,7 @@ namespace {
         loadBatteryBuddyToVramE();
     }
 
-    // Renders the 192x32 Minecraft "Achievement get!" banner into a temporary scratch strip,
+    // Renders the 192x32 BlockCraftDS "Achievement get!" banner into a temporary scratch strip,
     // copies the 3x 64x32 slices directly into VRAM Bank E, and frees scratch immediately (0 B permanent RAM!).
     void uploadToastToVramE(AchievementId id) {
         initMainOam();
@@ -141,7 +141,7 @@ namespace {
         u16* tmp = (u16*)calloc(256 * 32, sizeof(u16));
         if (!tmp) return;
 
-        // Authentic dark rounded Minecraft Achievement toast (matches uploaded reference!)
+        // Authentic dark rounded BlockCraftDS Achievement toast (matches uploaded reference!)
         const int w = 188, h = 30;
         LceStyle::drawRaisedBox(tmp, 2, 1, w, h, 0x242428, 0x56565E, 0x303036, 0x0C0C0E);
         // Round the 4 outer corners to transparent (0x0000) for authentic rounded-pill feel
@@ -235,7 +235,7 @@ void Achievements::unlock(AchievementId id) {
 void Achievements::notifyToolCrafted(uint8_t toolBit) {
     if (!s_worldAllowed) return;
     s_toolMask |= toolBit;
-    // Pickaxe (1) + Shovel (4) + Axe (8) + Hoe (16) = 0x1D (exact Minecraft MOAR Tools!)
+    // Pickaxe (1) + Shovel (4) + Axe (8) + Hoe (16) = 0x1D (exact BlockCraftDS MOAR Tools!)
     if ((s_toolMask & 0x1Du) == 0x1Du) {
         unlock(ACH_MOAR_TOOLS);
     }

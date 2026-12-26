@@ -1,4 +1,4 @@
-// Minecraft: Legacy Console Edition DS — From-Scratch 4 MB Nintendo DS Engine
+// BlockCraftDS — From-Scratch 4 MB Nintendo DS Engine
 // Target: Standard Nintendo DS / DS Lite (ARM9 67 MHz no FPU, 4 MB RAM, 656 KB VRAM)
 
 #include <nds.h>
@@ -240,7 +240,7 @@ int main() {
     MusicPlayer::setEnabled(g_cfg.musicEnabled);
     UiScreens::init();
 
-    // Load authentic TU5 Day/Night scrolling panorama + MINECRAFT DS logo + Nether bottom backdrop behind Mojang splash!
+    // Load authentic TU5 Day/Night scrolling panorama + BlockCraftDS DS logo + Nether bottom backdrop behind BlockCraftDS splash!
     g_state = STATE_TITLE;
     g_activeSaveSlot = -1;
     g_loadedFromSave = false;
@@ -470,7 +470,7 @@ int main() {
         // --- STATE_PLAYING ---
         // Split work across alternating VBlanks of the 30 FPS cycle so NEITHER VBlank ever drops:
         //   - Even VBlank (renderFrame):  3D rendering + glFlush(0) + lightweight HUD delta
-        //   - Odd  VBlank (!renderFrame): C418 music ADPCM refill + background chunk streaming + minimap redraw
+        //   - Odd  VBlank (!renderFrame): CC0 music ADPCM refill + background chunk streaming + minimap redraw
         vblankCounter++;
         const bool renderFrame = ((vblankCounter & 1u) == 0);
         const bool inMapTab = (UiScreens::currentTab() == TAB_MAP || UiScreens::currentTab() == TAB_DEBUG);

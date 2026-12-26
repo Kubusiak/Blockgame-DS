@@ -386,7 +386,7 @@ uint16_t Blocks::breakTicks(uint8_t blockId, uint8_t heldItemId, bool inWater, b
     const uint16_t h10 = hardnessTenths(blockId);
     if (h10 == 0) return 0;
 
-    // Authentic Minecraft formula:
+    // Authentic BlockCraftDS formula:
     //   harvestable   -> ticks (20 TPS) = h10 * 3 / speedMult
     //   unharvestable -> ticks (20 TPS) = h10 * 10 / speedMult
     const bool harvest = canHarvest(blockId, heldItemId);

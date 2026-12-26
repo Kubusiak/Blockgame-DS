@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Minecraft: Legacy Console Edition DS — From-Scratch 4 MB Nintendo DS Engine (BlocksDS 2.1.0)
+# BlockCraftDS — From-Scratch 4 MB Nintendo DS Voxel Engine (BlocksDS 2.1.0)
 
 export BLOCKSDS            ?= /opt/wonderful/thirdparty/blocksds/core
 export BLOCKSDSEXT         ?= /opt/wonderful/thirdparty/blocksds/external
@@ -7,7 +7,7 @@ export WONDERFUL_TOOLCHAIN ?= /opt/wonderful
 ARM_NONE_EABI_PATH         ?= $(WONDERFUL_TOOLCHAIN)/toolchain/gcc-arm-none-eabi/bin/
 
 NAME          := Blockgame
-GAME_TITLE    := Blockgame
+GAME_TITLE    := BlockCraftDS
 GAME_AUTHOR   := Kubusiak
 ICON          := icon.bmp
 

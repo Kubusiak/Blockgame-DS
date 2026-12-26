@@ -147,7 +147,7 @@ bool SkinManager::loadSkinBuffers(int skinId, uint8_t* outPx, uint16_t* outPal) 
         skinId = 0;
     }
 
-    // 2. Optional SD override for default slot 0 (<sd>/Blockgame/textures/char.png or MC 26.4 pack steve.png)
+    // 2. Optional SD override for default slot 0 (<sd>/Blockgame/textures/char.png or MC 26.4 pack player skin)
     if (skinId == 0 && WorldSave::isAvailable()) {
         char charPng[160];
         WorldSave::buildPath(charPng, sizeof(charPng), "textures/char.png");
@@ -204,7 +204,7 @@ void SkinManager::drawFullBody(u16* fb, int centerX, int topY, int scale, int sk
         }
     }
 
-    // Standard Minecraft 64x32 / 64x64 skin UV front layout (total 16x32 Minecraft px)
+    // Standard BlockCraftDS 64x32 / 64x64 skin UV front layout (total 16x32 BlockCraftDS px)
     // Head: (8..15, 8..15) + Hat/Helmet overlay: (40..47, 8..15)
     blitPart(fb, centerX - 4 * scale, topY, 8,  8, 8, 8, scale, false, true);
     blitPart(fb, centerX - 4 * scale, topY, 40, 8, 8, 8, scale, false, true);

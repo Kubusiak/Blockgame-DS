@@ -10,8 +10,8 @@ enum PanoramaMode : uint8_t {
     PANO_NIGHT = 2
 };
 
-// Official TU5 Legacy Console Edition scrolling title panorama (day/night variants)
-// + transparent cracked-stone MINECRAFT / NINTENDO DS EDITION logo + classic pulsing yellow splash texts
+// Official TU5 handheld console scrolling title panorama (day/night variants)
+// + transparent cracked-stone BlockCraftDS / NINTENDO DS EDITION logo + classic pulsing yellow splash texts
 // + scrolling dark crimson Nether bottom-screen backdrop.
 // ALL buffers allocated ONLY while on Title Screen and freed in unload() -> 0 B RAM in gameplay!
 namespace TitlePanorama {
@@ -19,10 +19,10 @@ namespace TitlePanorama {
     void unload();
     bool isLoaded();
 
-    // Picks a random authentic Minecraft / LCE TU5 yellow splash text
+    // Picks a random authentic BlockCraftDS / LCE TU5 yellow splash text
     const char* pickRandomSplash(uint32_t seed);
 
-    // Renders top screen (TU5 panorama + MINECRAFT DS logo + pulsing splash + optional translucent bottom prompt bar)
+    // Renders top screen (TU5 panorama + BlockCraftDS DS logo + pulsing splash + optional translucent bottom prompt bar)
     // using an off-screen RAM backbuffer + atomic VBlank DMA (100% flicker-free!).
     void renderFrame(int scrollX, int animTick, const char* splashText, bool showPromptBar, bool showBackHint);
 

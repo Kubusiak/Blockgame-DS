@@ -569,24 +569,43 @@ bool PngLoader::loadToRgb256(const char* path, int dstW, int dstH,
     return ok;
 }
 
+    bool findAssetsTexSubdir(const char* parentDir, char* outTexRoot, size_t cap) {
+        char assetsDir[112];
+        snprintf(assetsDir, sizeof(assetsDir), "%.96s/assets", parentDir);
+        DIR* ad = opendir(assetsDir);
+        if (!ad) return false;
+        struct dirent* ae;
+        while ((ae = readdir(ad)) != nullptr) {
+            if (ae->d_name[0] == '.') continue;
+            char cand[160];
+            snprintf(cand, sizeof(cand), "%.96s/%.32s/textures", assetsDir, ae->d_name);
+            if (looksLikeTexRoot(cand)) {
+                closedir(ad);
+                snprintf(outTexRoot, cap, "%s", cand);
+                return true;
+            }
+        }
+        closedir(ad);
+        return false;
+    }
+
 bool PngLoader::findResourcePackRoot(char* outTexRoot, size_t cap) {
     if (!outTexRoot || cap < 32 || !WorldSave::isAvailable()) return false;
     char base[64];
     WorldSave::buildPath(base, sizeof(base), "textures");
 
-    // 1. Direct unpacked Java pack: /Blockgame/textures/assets/minecraft/textures/
-    char cand[128];
-    snprintf(cand, sizeof(cand), "%.56s/assets/minecraft/textures", base);
-    if (looksLikeTexRoot(cand)) { snprintf(outTexRoot, cap, "%s", cand); return true; }
+    // 1. Direct unpacked 26.4 / 1.13..1.21 pack: /Blockgame/textures/assets/<namespace>/textures/
+    if (findAssetsTexSubdir(base, outTexRoot, cap)) return true;
 
-    // 2. Direct Bedrock pack: /Blockgame/textures/textures/
+    // 2. Direct flat pack: /Blockgame/textures/textures/
+    char cand[128];
     snprintf(cand, sizeof(cand), "%.56s/textures", base);
     if (looksLikeTexRoot(cand)) { snprintf(outTexRoot, cap, "%s", cand); return true; }
 
     // 3. Direct bare folders: /Blockgame/textures/block/ + item/
     if (looksLikeTexRoot(base)) { snprintf(outTexRoot, cap, "%s", base); return true; }
 
-    // 4. Named subfolder inside /Blockgame/textures/<PackName>/assets/minecraft/textures/ (or /textures/ or direct)
+    // 4. Named subfolder inside /Blockgame/textures/<PackName>/assets/<ns>/textures/ (or /textures/ or direct)
     DIR* dir = opendir(base);
     if (!dir) return false;
     struct dirent* ent;
@@ -596,8 +615,7 @@ bool PngLoader::findResourcePackRoot(char* outTexRoot, size_t cap) {
         snprintf(sub, sizeof(sub), "%.56s/%.32s", base, ent->d_name);
         if (!dirExists(sub)) continue;
 
-        snprintf(cand, sizeof(cand), "%.88s/assets/minecraft/textures", sub);
-        if (looksLikeTexRoot(cand)) { closedir(dir); snprintf(outTexRoot, cap, "%s", cand); return true; }
+        if (findAssetsTexSubdir(sub, outTexRoot, cap)) { closedir(dir); return true; }
 
         snprintf(cand, sizeof(cand), "%.88s/textures", sub);
         if (looksLikeTexRoot(cand)) { closedir(dir); snprintf(outTexRoot, cap, "%s", cand); return true; }

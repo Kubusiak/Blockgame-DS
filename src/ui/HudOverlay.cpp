@@ -106,7 +106,7 @@ namespace {
         s_tipDrawn = true;
     }
 
-    // Original Mojang 9x9 HUD icon sheet (128x32, 4 KB) loaded from nitro:/gfx/hud_icons.img.bin
+    // built-in CC0 9x9 HUD icon sheet (128x32, 4 KB) loaded from nitro:/gfx/hud_icons.img.bin
     alignas(4) uint8_t  s_hudPx[128 * 32];
     alignas(4) uint16_t s_hudPal[256];
     bool s_hudIconsReady = false;
@@ -152,7 +152,7 @@ namespace {
             return;
         }
 
-        // 2. Minecraft 1.20.2..26.4 individual HUD sprites: gui/sprites/hud/*.png!
+        // 2. 26.4 individual HUD sprites: gui/sprites/hud/*.png!
         char packRoot[128];
         if (PngLoader::findResourcePackRoot(packRoot, sizeof(packRoot))) {
             uint8_t* canvas = (uint8_t*)calloc(128 * 32 * 4, 1);
@@ -423,7 +423,7 @@ void HudOverlay::drawDeathScreen(const Player& player) {
     Font::drawCentered(fb, msg, 129, 83, 0x1A0404, 1, false);
     Font::drawCentered(fb, msg, 128, 82, 0xF4ECEC, 1, false);
 
-    // Score: <N> in white + classic Minecraft yellow digits!
+    // Score: <N> in white + classic BlockCraftDS yellow digits!
     char numBuf[16];
     snprintf(numBuf, sizeof(numBuf), "%d", player.score());
     const int labelW = Font::width("Score: ", 1);
@@ -463,7 +463,7 @@ void HudOverlay::updateGameplay(const Player& player, const World& world, const 
         clearRect(fb, 2, 0, 254, 30);
         clearRect(fb, 2, 176, 110, 192);
         if (!player.creative) {
-            // Top XP Bar (x=6..249, y=1..5, segmented every 16px, authentic bright Minecraft XP green!)
+            // Top XP Bar (x=6..249, y=1..5, segmented every 16px, authentic bright BlockCraftDS XP green!)
             LceStyle::fillRect(fb, 6, 1, 250, 5, LceStyle::rgb15(0x101412));
             LceStyle::fillRect(fb, 7, 2, 249, 4, LceStyle::rgb15(0x28342A));
             const int xpW = (player.xpProgress * 242) / 100;

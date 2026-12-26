@@ -3,7 +3,7 @@
 
 #include <nds.h>
 
-// Shared Legacy Console Edition / New Nintendo 3DS Edition UI drawing primitives.
+// Shared handheld console / New Nintendo 3DS Edition UI drawing primitives.
 namespace LceStyle {
     enum BtnStyle { BTN_NORMAL = 0, BTN_FOCUSED, BTN_DISABLED, BTN_GREEN, BTN_DANGER };
 
